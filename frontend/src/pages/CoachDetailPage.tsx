@@ -1,5 +1,6 @@
 import { useParams } from 'react-router';
 import { useEffect, useState } from 'react';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { getCoach, type CoachData } from '../data/coaches';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
@@ -163,6 +164,8 @@ export default function CoachDetailPage({ initialData }: { initialData?: { coach
             {/* Bio / expertise / qualifications */}
             <div className="flex flex-col flex-1" style={{ gap: '32px' }}>
               <h1
+                id={slugifyAnchor(coach.name, 'coach')}
+                data-anchor-heading=""
                 className="font-heading text-primary"
                 style={{
                   fontSize: '38.4px',
@@ -196,8 +199,9 @@ export default function CoachDetailPage({ initialData }: { initialData?: { coach
               )}
 
               {coach.expertise && coach.expertise.length > 0 && (
-                <div className="flex flex-col" style={{ gap: '12px' }}>
+                <div id="areas-of-expertise" data-spy-anchor="true" className="flex flex-col" style={{ gap: '12px' }}>
                   <h2
+                    data-anchor-heading=""
                     className="font-heading text-primary uppercase"
                     style={{ fontSize: '17.6px', fontWeight: 700, letterSpacing: '0.04em' }}
                   >
@@ -218,8 +222,9 @@ export default function CoachDetailPage({ initialData }: { initialData?: { coach
               )}
 
               {coach.qualifications && coach.qualifications.length > 0 && (
-                <div className="flex flex-col" style={{ gap: '12px' }}>
+                <div id="accolades-and-qualifications" data-spy-anchor="true" className="flex flex-col" style={{ gap: '12px' }}>
                   <h2
+                    data-anchor-heading=""
                     className="font-heading text-primary uppercase"
                     style={{ fontSize: '17.6px', fontWeight: 700, letterSpacing: '0.04em' }}
                   >

@@ -122,7 +122,12 @@ export function QuadSection({ cards }: { cards?: ThreeColItem[] } = {}) {
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative pt-4 pb-20 md:pt-6 md:pb-28 bg-white overflow-hidden">
+    <section
+      id="quad-spaces"
+      data-spy-anchor="true"
+      ref={sectionRef}
+      className="relative pt-4 pb-20 md:pt-6 md:pb-28 bg-white overflow-hidden"
+    >
       <div className="relative">
         {/* ── Logo + Decoration Cluster (overlaps cards by half) ──
             Wrapper is sized to the logo so decorations cluster tight

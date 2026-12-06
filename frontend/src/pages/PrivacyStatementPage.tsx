@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
+import { createSlugger, reactNodeText, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { usePageSeo } from '../hooks/usePageSeo';
 import type { PageSeo } from '../lib/seo';
@@ -19,55 +20,73 @@ const BODY_TEXT: React.CSSProperties = { fontSize: '17.6px', fontWeight: 300, li
 /** Legal-document markdown map — denser and quieter than the shared
  *  `Markdown` component: serif italic section headings, uppercase clause
  *  numbers, light body weight. */
-const LEGAL_COMPONENTS = {
-  h2: ({ children }: { children?: React.ReactNode }) => (
-    <h2
-      className="font-heading italic text-primary mt-14 mb-5"
-      style={{
-        fontSize: 'clamp(1.5rem, 1.6vw + 1rem, 1.875rem)',
-        fontWeight: 300,
-        letterSpacing: '-0.03em',
-        lineHeight: 1.1,
-      }}
-    >
-      {children}
-    </h2>
-  ),
-  h3: ({ children }: { children?: React.ReactNode }) => (
-    <h3
-      className="font-body font-bold text-primary mt-6 mb-2"
-      style={{ fontSize: '14.4px', letterSpacing: '0.04em', textTransform: 'uppercase' }}
-    >
-      {children}
-    </h3>
-  ),
-  h4: ({ children }: { children?: React.ReactNode }) => (
-    <h4
-      className="font-body font-bold text-primary mt-5 mb-2"
-      style={{ fontSize: '15.2px', lineHeight: '1.4' }}
-    >
-      {children}
-    </h4>
-  ),
-  p: ({ children }: { children?: React.ReactNode }) => (
-    <p className="font-body text-primary mb-4" style={BODY_TEXT}>
-      {children}
-    </p>
-  ),
-  ul: ({ children }: { children?: React.ReactNode }) => (
-    <ul className="list-disc pl-6 space-y-2 mb-5 marker:text-accent">{children}</ul>
-  ),
-  li: ({ children }: { children?: React.ReactNode }) => (
-    <li className="font-body text-primary" style={BODY_TEXT}>
-      {children}
-    </li>
-  ),
-  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
-    <a href={href} className="text-accent underline underline-offset-2 hover:no-underline">
-      {children}
-    </a>
-  ),
-};
+function makeLegalComponents(slug: ReturnType<typeof createSlugger>) {
+  return {
+    h2: ({ children }: { children?: React.ReactNode }) => {
+      const id = slug(reactNodeText(children));
+      return (
+        <h2
+          id={id}
+          data-anchor-heading={id ? '' : undefined}
+          data-spy-anchor={id ? 'true' : undefined}
+          className="font-heading italic text-primary mt-14 mb-5"
+          style={{
+            fontSize: 'clamp(1.5rem, 1.6vw + 1rem, 1.875rem)',
+            fontWeight: 300,
+            letterSpacing: '-0.03em',
+            lineHeight: 1.1,
+          }}
+        >
+          {children}
+        </h2>
+      );
+    },
+    h3: ({ children }: { children?: React.ReactNode }) => {
+      const id = slug(reactNodeText(children));
+      return (
+        <h3
+          id={id}
+          data-anchor-heading={id ? '' : undefined}
+          className="font-body font-bold text-primary mt-6 mb-2"
+          style={{ fontSize: '14.4px', letterSpacing: '0.04em', textTransform: 'uppercase' }}
+        >
+          {children}
+        </h3>
+      );
+    },
+    h4: ({ children }: { children?: React.ReactNode }) => {
+      const id = slug(reactNodeText(children));
+      return (
+        <h4
+          id={id}
+          data-anchor-heading={id ? '' : undefined}
+          className="font-body font-bold text-primary mt-5 mb-2"
+          style={{ fontSize: '15.2px', lineHeight: '1.4' }}
+        >
+          {children}
+        </h4>
+      );
+    },
+    p: ({ children }: { children?: React.ReactNode }) => (
+      <p className="font-body text-primary mb-4" style={BODY_TEXT}>
+        {children}
+      </p>
+    ),
+    ul: ({ children }: { children?: React.ReactNode }) => (
+      <ul className="list-disc pl-6 space-y-2 mb-5 marker:text-accent">{children}</ul>
+    ),
+    li: ({ children }: { children?: React.ReactNode }) => (
+      <li className="font-body text-primary" style={BODY_TEXT}>
+        {children}
+      </li>
+    ),
+    a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
+      <a href={href} className="text-accent underline underline-offset-2 hover:no-underline">
+        {children}
+      </a>
+    ),
+  };
+}
 
 export interface PrivacyStatementInitialData { data: PrivacyStatementData }
 
@@ -99,6 +118,9 @@ export default function PrivacyStatementPage({ initialData }: { initialData?: Pr
     );
   }
 
+  const slug = createSlugger();
+  const titleId = slugifyAnchor(data.title ?? 'Privacy Statement');
+
   return (
     <PageFade loaded={loaded}>
       <section className="bg-bg pt-36 pb-24 md:pt-44 md:pb-32 lg:pt-52">
@@ -113,6 +135,8 @@ export default function PrivacyStatementPage({ initialData }: { initialData?: Pr
               </p>
             )}
             <h1
+              id={titleId}
+              data-anchor-heading={titleId ? '' : undefined}
               className="font-heading italic text-primary"
               style={{
                 fontSize: 'clamp(2rem, 2.6vw + 1rem, 2.8rem)',
@@ -133,7 +157,7 @@ export default function PrivacyStatementPage({ initialData }: { initialData?: Pr
             )}
           </header>
 
-          <ReactMarkdown remarkPlugins={[remarkBreaks]} components={LEGAL_COMPONENTS}>
+          <ReactMarkdown remarkPlugins={[remarkBreaks]} components={makeLegalComponents(slug)}>
             {data.body}
           </ReactMarkdown>
         </div>

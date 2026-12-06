@@ -135,6 +135,7 @@ Each row lists, for one route: the React page file, the React components it comp
 |---|---|---|
 | Top nav (floating bar / mega menu / hamburger) | `components/layout/Header.tsx` via `hooks/useHeaderData.ts` | 🟢 single-type `header` (`logo`, `ctaButton`, 7 `navItems` → `shared.nav-dropdown` → `shared.nav-column` → `shared.nav-item`) |
 | Footer | `components/layout/Footer.tsx` | 🟢 single-type `footer` (`contact`, `columns` → `shared.footer-column`, `logo`) |
+| URL `#` anchors & scroll-spy | `components/shared/hash-anchor-manager.tsx` + `lib/anchor.ts` (mounted via `ScrollToTop.tsx` in Vite and `SiteShell` in Next.js) | Deterministic kebab-case `id`s on section headers (`h1`/`h2`, `SectionHeader`, `DetailSection`, `OverlaySection`, markdown/HTML headings) and card/item headers (`h3` cards, FAQ items, outlet tabs/cards, news/gallery items). Supports deep-linking, click-header-to-link (`pushState`), and passive scroll-spy (`replaceState`), while preserving `#promo-<slug>` on Dining Promotions, `#our-aquatic-programs` & `#faq` on Venue Details, and `#<category>` filters on What's On. |
 | Chatbot | `components/chatbot/ChatbotWidget.tsx` | 🟢 single-type `site-settings` (boolean `chatbotEnabled`) + ElevenLabs runtime |
 
 The CMS sync includes links embedded in Strapi rich-text answers in the ElevenLabs knowledge base. In text chat, Eli gives the direct action link first and includes other verified routes to the same action, with relevant availability dates.

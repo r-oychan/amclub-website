@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { CtaButton } from '../../lib/types';
 import { ArrowLink } from '../shared/ArrowLink';
 
@@ -7,12 +8,14 @@ export function CtaBanner({
   body,
   ctas,
   variant = 'dark',
+  anchorId,
 }: {
   heading: string;
   subheading?: string;
   body?: string;
   ctas?: CtaButton[];
   variant?: 'dark' | 'light' | 'white' | 'accent';
+  anchorId?: string;
 }) {
   const bgClass = {
     dark: 'bg-primary text-white',
@@ -22,11 +25,19 @@ export function CtaBanner({
   }[variant];
 
   const isDark = variant === 'dark' || variant === 'accent';
+  const sectionId = anchorId === '' ? undefined : (anchorId ?? slugifyAnchor(heading));
 
   return (
-    <section className={`py-16 md:py-24 ${bgClass}`}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`py-16 md:py-24 ${bgClass}`}
+    >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] mb-4">
+        <h2
+          data-anchor-heading={sectionId ? '' : undefined}
+          className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] mb-4"
+        >
           {heading}
         </h2>
         {subheading && <p className="text-lg opacity-80 mb-4">{subheading}</p>}

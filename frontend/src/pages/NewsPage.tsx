@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { useUrlHash } from '../hooks/use-url-hash';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -42,6 +44,7 @@ export default function NewsPage({ initialData }: { initialData?: NewsInitialDat
   const [loaded, setLoaded] = useState(Boolean(initialData));
   const [visibleCount, setVisibleCount] = useState(6);
   const { loadMoreLabel, readMoreLabel } = useSiteCopy();
+  const hash = useUrlHash();
   usePageSeo(data?.seo ?? null, !initialData);
 
   useEffect(() => {
@@ -66,8 +69,14 @@ export default function NewsPage({ initialData }: { initialData?: NewsInitialDat
 
   if (!loaded) return <PageFade loaded={false}>{null}</PageFade>;
 
-  const visible = articles.slice(0, visibleCount);
-  const canLoadMore = visibleCount < articles.length;
+  const rawHash = hash.replace(/^#/, '');
+  const hashMatchIdx = rawHash
+    ? articles.findIndex((a) => (slugifyAnchor(a.slug, a.title) ?? a.slug) === rawHash)
+    : -1;
+  const effectiveVisibleCount = hashMatchIdx >= visibleCount ? hashMatchIdx + 1 : visibleCount;
+  const visible = articles.slice(0, effectiveVisibleCount);
+  const canLoadMore = effectiveVisibleCount < articles.length;
+  const headingId = slugifyAnchor(data?.introHeading ?? 'Club News');
 
   return (
     <PageFade loaded={loaded}>
@@ -79,6 +88,8 @@ export default function NewsPage({ initialData }: { initialData?: NewsInitialDat
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="max-w-3xl mb-12">
             <h1
+              id={headingId}
+              data-anchor-heading={headingId ? '' : undefined}
               className="font-heading text-primary mb-4"
               style={{ fontSize: '38.4px', fontWeight: 300, fontStyle: 'italic', letterSpacing: '-1.152px', lineHeight: '42.24px' }}
             >
@@ -93,6 +104,7 @@ export default function NewsPage({ initialData }: { initialData?: NewsInitialDat
             {visible.map((a) => (
               <Link
                 key={a.slug}
+                id={slugifyAnchor(a.slug, a.title)}
                 to={`/home-sub/club-news/${a.slug}`}
                 className="group rounded-xl overflow-hidden bg-white shadow-sm hover:shadow-lg transition-shadow flex flex-col"
               >
@@ -123,7 +135,7 @@ export default function NewsPage({ initialData }: { initialData?: NewsInitialDat
             <div className="text-center mt-12">
               <button
                 type="button"
-                onClick={() => setVisibleCount((c) => c + 3)}
+                onClick={() => setVisibleCount((c) => Math.max(c, effectiveVisibleCount) + 3)}
                 className="inline-block px-6 py-3 rounded-full font-body font-bold text-sm tracking-wide bg-primary text-white hover:bg-primary-dark transition-all duration-200 cursor-pointer"
               >
                 {loadMoreLabel}

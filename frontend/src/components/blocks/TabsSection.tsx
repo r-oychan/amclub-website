@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { slugifyAnchor } from '../../lib/anchor';
 import type { TabItem, CollageImage } from '../../lib/types';
 import { SectionLabel } from '../shared/SectionLabel';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
@@ -38,9 +39,14 @@ export function TabsSection({
 }) {
   const collage = (collageImages ?? []).slice(0, COLLAGE_LAYOUT.length);
   const { ref: collageRef, isVisible: collageVisible } = useScrollFadeIn(0.15);
+  const sectionId = slugifyAnchor(heading, label);
 
   return (
-    <section className={`py-20 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`py-20 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Top accent line */}
         <div className={`h-px ${dark ? 'bg-white/20' : 'bg-secondary/40'} mb-12 md:mb-16`} />
@@ -53,7 +59,10 @@ export function TabsSection({
 
           <div>
             {heading && (
-              <h2 className={`heading-h2-serif mb-6 ${dark ? 'text-white' : 'text-primary'}`}>
+              <h2
+                data-anchor-heading={sectionId ? '' : undefined}
+                className={`heading-h2-serif mb-6 ${dark ? 'text-white' : 'text-primary'}`}
+              >
                 {heading}
               </h2>
             )}

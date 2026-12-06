@@ -47,7 +47,7 @@ const cms = createServer((req, res) => {
     '/api/faq-page': { title: 'Fixture FAQ', introHeading: 'Fixture FAQ heading' },
     '/api/faq-categories': [],
     '/api/faq-items': [{ documentId: 'faq-1', question: 'Fixture FAQ question', slug: 'fixture-question', category: 'general' }],
-    '/api/privacy-statement-page': { title: 'Fixture privacy', body: 'Fixture privacy body' },
+    '/api/privacy-statement-page': { title: 'Fixture privacy', body: '## Data Collection\n\nFixture privacy body' },
     '/api/advertise-with-us-page': { heading: 'Fixture advertising heading', description: 'Fixture advertising body' },
     '/api/reciprocal-clubs-page': { heading: 'Fixture reciprocity heading', description: 'Fixture reciprocity body' },
     '/api/joining-fees-page': { individualHeading: 'Fixture fee heading' },
@@ -135,12 +135,16 @@ try {
   assert.equal(about.response.status, 200);
   assert.ok(about.html.includes('Published about fixture'));
   assert.ok(about.html.includes('Fixture member'));
+  assert.ok(about.html.includes('id="fixture-committee"'), 'about SSR renders section anchor id');
+  assert.ok(about.html.includes('id="fixture-member"'), 'about SSR renders member card anchor id');
   assert.ok((await read('/about?preview=test-preview-token')).html.includes('Draft about fixture'));
   const dining = await read('/dining/fixture-venue');
   assert.equal(dining.response.status, 200);
   assert.ok(dining.html.includes('Fixture restaurant description'));
   assert.ok(dining.html.includes('12pm to 9pm'));
   assert.ok(dining.html.includes('/dining/fixture-venue'));
+  assert.ok(dining.html.includes('id="fixture-restaurant"'), 'detail SSR renders venue heading anchor id');
+  assert.ok(dining.html.includes('id="opening-hours"'), 'detail SSR renders DetailSection anchor id');
   assert.equal((await read('/dining/missing-venue')).response.status, 404);
   const cases = [
     ['/dining', 'Fixture dining heading'], ['/dining/dining-promotion', 'Fixture promotions heading'],
@@ -163,6 +167,10 @@ try {
     assert.match(result.response.headers.get('cache-control'), /no-store/, `${path} stays fresh`);
     assert.ok(result.html.includes('<title>'), `${path} renders metadata`);
   }
+  assert.ok((await read('/faq')).html.includes('id="fixture-question"'), 'FAQ SSR renders question slug anchor id');
+  assert.ok((await read('/privacy-statement')).html.includes('id="data-collection"'), 'privacy SSR renders markdown h2 anchor id');
+  assert.ok((await read('/home-sub/contact-us')).html.includes('id="getting-here"'), 'contact SSR renders section anchor id');
+  assert.ok((await read('/membership/joining-fees')).html.includes('id="fixture-fee-heading"'), 'joining-fees SSR renders section anchor id');
   assert.equal(fitnessReads, 1, 'catch-all metadata and body share one CMS read');
   revision = 'Updated content after migration';
   assert.ok((await read('/fitness')).html.includes(revision), 'section content updates without rebuilding');

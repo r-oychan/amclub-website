@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useUrlHash } from '../../hooks/use-url-hash';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import type { FaqItem, CtaButton } from '../../lib/types';
 import { SectionLabel } from '../shared/SectionLabel';
 
@@ -10,6 +12,7 @@ export function FaqAccordion({
   items,
   ctas,
   dark = false,
+  anchorId,
 }: {
   label?: string;
   heading: string;
@@ -17,8 +20,17 @@ export function FaqAccordion({
   items: FaqItem[];
   ctas?: CtaButton[];
   dark?: boolean;
+  anchorId?: string;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const hash = useUrlHash();
+
+  const sectionId = anchorId === '' ? undefined : (anchorId ?? slugifyAnchor(heading, label ?? 'faq'));
+  const slug = createSlugger();
+  const itemIds = items.map((item) => slug(item.slug || item.question));
+  const rawHashId = hash.replace(/^#/, '');
+  const hashOpenIndex = rawHashId ? itemIds.indexOf(rawHashId) : -1;
+  const activeOpenIndex = hashOpenIndex >= 0 ? hashOpenIndex : openIndex;
 
   const headingColor = dark ? 'text-white' : 'text-primary';
   const rowDivider = dark
@@ -30,7 +42,11 @@ export function FaqAccordion({
   const topAccent = dark ? 'border-white/20' : 'border-primary/15';
 
   return (
-    <section className={`py-20 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`py-20 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`border-t ${topAccent} pt-10 grid grid-cols-1 lg:grid-cols-[minmax(160px,1fr)_3fr] gap-x-8 gap-y-10`}>
           {/* Left column — section label (top-left, matches other sections) */}
@@ -41,6 +57,7 @@ export function FaqAccordion({
           {/* Right column — heading, ctas, accordion */}
           <div>
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className={`font-heading italic font-light ${headingColor}`}
               style={{
                 fontSize: '2.4rem',
@@ -65,12 +82,27 @@ export function FaqAccordion({
 
             <ul className="mt-10">
               {items.map((item, i) => {
-                const isOpen = openIndex === i;
+                const isOpen = activeOpenIndex === i;
+                const itemId = itemIds[i];
                 return (
-                  <li key={i} className={rowDivider}>
+                  <li key={i} id={itemId} className={rowDivider}>
                     <button
                       type="button"
-                      onClick={() => setOpenIndex(isOpen ? null : i)}
+                      onClick={() => {
+                        const nextIndex = isOpen ? null : i;
+                        setOpenIndex(nextIndex);
+                        if (typeof window !== 'undefined') {
+                          const { pathname, search } = window.location;
+                          const nextHash =
+                            nextIndex !== null && itemIds[nextIndex]
+                              ? `#${itemIds[nextIndex]}`
+                              : sectionId
+                                ? `#${sectionId}`
+                                : '';
+                          window.history.replaceState(null, '', `${pathname}${search}${nextHash}`);
+                          window.dispatchEvent(new HashChangeEvent('hashchange'));
+                        }
+                      }}
                       className="w-full flex items-center justify-between gap-6 py-6 text-left cursor-pointer"
                       aria-expanded={isOpen}
                     >

@@ -1,4 +1,5 @@
 import type { ContactInfo } from '../../data/contactUs';
+import { slugifyAnchor } from '../../lib/anchor';
 
 interface Props {
   info: ContactInfo;
@@ -6,7 +7,7 @@ interface Props {
 
 export function MapGettingHere({ info }: Props) {
   return (
-    <section className="bg-bg">
+    <section id="getting-here" data-spy-anchor="true" className="bg-bg">
       <div className="max-w-7xl mx-auto px-10 pt-10 pb-[80px]">
         <div className="flex flex-col lg:flex-row" style={{ gap: '60px' }}>
           {/* Left — Map */}
@@ -27,6 +28,7 @@ export function MapGettingHere({ info }: Props) {
           {/* Right — Getting Here */}
           <div className="flex flex-col" style={{ gap: '40px' }}>
             <h2
+              data-anchor-heading=""
               className="font-heading text-primary"
               style={{
                 fontSize: '38.4px',
@@ -53,9 +55,11 @@ export function MapGettingHere({ info }: Props) {
 }
 
 function InfoBlock({ title, lines }: { title: string; lines: string[] }) {
+  const id = slugifyAnchor(title);
   return (
-    <div className="flex flex-col" style={{ gap: '12px' }}>
+    <div id={id} className="flex flex-col" style={{ gap: '12px' }}>
       <h3
+        data-anchor-heading={id ? '' : undefined}
         className="text-primary uppercase"
         style={{ fontSize: '14.4px', fontWeight: 700, letterSpacing: '0.576px', lineHeight: '20.16px' }}
       >
