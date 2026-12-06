@@ -1,3 +1,5 @@
+import { slugifyAnchor } from '../../lib/anchor';
+
 interface MarqueeRow {
   images: string[];
   /** 'ltr' scrolls left-to-right; 'rtl' right-to-left. Default: row 0 = rtl, row 1 = ltr. */
@@ -18,11 +20,18 @@ export function MarqueeGallery({
   gapPx?: number;
 }) {
   if (!rows.length) return null;
+  const sectionId = slugifyAnchor(heading, 'gallery');
   return (
-    <section className="bg-bg overflow-hidden" style={{ paddingBottom: '120px' }}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg overflow-hidden"
+      style={{ paddingBottom: '120px' }}
+    >
       <div className="max-w-7xl mx-auto px-10" style={{ marginBottom: heading ? '32px' : 0 }}>
         {heading && (
           <h2
+            data-anchor-heading={sectionId ? '' : undefined}
             className="font-heading text-primary text-center"
             style={{
               fontSize: '38.4px',

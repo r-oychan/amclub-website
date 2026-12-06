@@ -1,5 +1,6 @@
 import { OverlaySection } from '../blocks/OverlaySection';
 import { ArrowLink } from '../shared/ArrowLink';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
 
 export interface VenueRow {
@@ -25,41 +26,61 @@ export function DistinctiveEventSpaces({
   panelBgColor?: string;
   panelTheme?: 'light' | 'dark';
 }) {
+  const sectionId = slugifyAnchor(heading);
+  const venueSlug = createSlugger();
+
   return (
     <section className="bg-bg pb-8 md:pb-12">
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <SectionTitle heading={heading} subheading={subheading} />
+        <SectionTitle heading={heading} subheading={subheading} anchorId={sectionId} />
       </div>
 
       <div className="space-y-2 md:space-y-4">
-        {items.map((row, i) => (
-          <OverlaySection
-            key={row.name}
-            image={row.image}
-            imageAlt={row.name}
-            textPosition={i % 2 === 0 ? 'right' : 'left'}
-            textVerticalAlign="center"
-            textBgColor={panelBgColor}
-            textBgImage={row.panelBgImage}
-            textTheme={panelTheme}
-          >
-            <VenuePanelContent row={row} dark={panelTheme === 'light'} />
-          </OverlaySection>
-        ))}
+        {items.map((row, i) => {
+          const rowId = venueSlug(row.name);
+          return (
+            <OverlaySection
+              key={row.name}
+              anchorId={rowId}
+              image={row.image}
+              imageAlt={row.name}
+              textPosition={i % 2 === 0 ? 'right' : 'left'}
+              textVerticalAlign="center"
+              textBgColor={panelBgColor}
+              textBgImage={row.panelBgImage}
+              textTheme={panelTheme}
+            >
+              <VenuePanelContent row={row} dark={panelTheme === 'light'} />
+            </OverlaySection>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function SectionTitle({ heading, subheading }: { heading: string; subheading?: string }) {
+function SectionTitle({
+  heading,
+  subheading,
+  anchorId,
+}: {
+  heading: string;
+  subheading?: string;
+  anchorId?: string;
+}) {
   const { ref, isVisible } = useScrollFadeIn({ threshold: 0.1, replay: false });
   const fade = isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6';
   return (
     <div
+      id={anchorId}
+      data-spy-anchor={anchorId ? 'true' : undefined}
       ref={ref}
       className={`text-center max-w-3xl mx-auto mb-12 md:mb-16 transition-all duration-700 ease-out ${fade}`}
     >
-      <h2 className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary">
+      <h2
+        data-anchor-heading={anchorId ? '' : undefined}
+        className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary"
+      >
         {heading}
       </h2>
       {subheading && (
@@ -84,7 +105,7 @@ export function VenuePanelContent({ row, dark = true }: { row: VenueRow; dark?: 
 
   return (
     <>
-      <h3 className={titleClass}>{row.name}</h3>
+      <h3 data-anchor-heading="" className={titleClass}>{row.name}</h3>
       <ul className="space-y-2 mb-5">
         {row.capacity.map((c) => (
           <li key={c} className={itemClass}>

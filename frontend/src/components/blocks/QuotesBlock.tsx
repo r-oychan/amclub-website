@@ -1,14 +1,23 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { BlockQuotesBlock } from '../../lib/blocks';
 
 export function QuotesBlock({ heading, items }: Omit<BlockQuotesBlock, '__component'>) {
   const valid = (items ?? []).filter((it) => it.quote);
   if (valid.length === 0) return null;
+  const sectionId = slugifyAnchor(heading, 'quotes');
 
   return (
-    <section className="bg-bg py-16 md:py-24">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg py-16 md:py-24"
+    >
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8">
         {heading && (
-          <h2 className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary text-center mb-10">
+          <h2
+            data-anchor-heading={sectionId ? '' : undefined}
+            className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary text-center mb-10"
+          >
             {heading}
           </h2>
         )}

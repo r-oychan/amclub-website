@@ -1,3 +1,4 @@
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import type { BlockPricedCardGrid } from '../../lib/blocks';
 import { toCta } from '../../lib/blocks';
 import { Button } from '../shared/Button';
@@ -21,13 +22,23 @@ export function PricedCardGrid({
           ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
           : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
 
+  const sectionId = slugifyAnchor(heading);
+  const cardSlug = createSlugger();
+
   return (
-    <section className="bg-bg py-16 md:py-24">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg py-16 md:py-24"
+    >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
         {(heading || subheading) && (
           <div className="text-center max-w-3xl mx-auto mb-10 md:mb-14">
             {heading && (
-              <h2 className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary">
+              <h2
+                data-anchor-heading={sectionId ? '' : undefined}
+                className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary"
+              >
                 {heading}
               </h2>
             )}
@@ -42,9 +53,11 @@ export function PricedCardGrid({
           {items.map((item, idx) => {
             const cta = toCta(item.cta);
             const secondaryCta = toCta(item.secondaryCta);
+            const cardId = cardSlug(item.name);
             return (
               <article
                 key={`${item.name ?? 'card'}-${idx}`}
+                id={cardId}
                 className={`flex flex-col bg-white rounded-lg overflow-hidden border ${
                   item.badge ? 'border-accent' : 'border-primary/10'
                 }`}
@@ -69,7 +82,10 @@ export function PricedCardGrid({
                     </span>
                   )}
                   {item.name && (
-                    <h3 className="font-heading italic font-light text-[1.5rem] leading-tight text-primary mb-1">
+                    <h3
+                      data-anchor-heading={cardId ? '' : undefined}
+                      className="font-heading italic font-light text-[1.5rem] leading-tight text-primary mb-1"
+                    >
                       {item.name}
                     </h3>
                   )}

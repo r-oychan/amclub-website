@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { EVENT_PLACEHOLDER_IMAGE } from '../lib/events';
 import { Hero } from '../components/blocks/Hero';
@@ -155,7 +156,10 @@ export default function WhatsOnPage({ initialData }: { initialData?: WhatsOnInit
         />
       )}
 
-      <section className="py-16 lg:py-24 bg-bg">
+      <section
+        data-preserve-hash={effectiveSlug ? 'true' : undefined}
+        className="py-16 lg:py-24 bg-bg"
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <CategoryFilters
             categories={categories}
@@ -165,6 +169,9 @@ export default function WhatsOnPage({ initialData }: { initialData?: WhatsOnInit
 
           <div className="mt-16 lg:mt-24 mb-10">
             <h2
+              id={slugifyAnchor(data.eventsSection?.heading ?? 'Featured Club Events')}
+              data-anchor-heading=""
+              data-spy-anchor="true"
               className="font-heading italic text-primary"
               style={{ fontSize: 'clamp(1.75rem, 2.4vw, 2rem)', lineHeight: 1, letterSpacing: '-0.01em' }}
             >
@@ -249,8 +256,9 @@ function CategoryFilters({
 function EventCard({ event }: { event: StrapiEvent }) {
   const month = formatMonth(event.date);
   const day = formatDay(event.date);
+  const cardId = slugifyAnchor(event.slug ? `event-${event.slug}` : event.title);
   const inner = (
-    <article className="flex flex-col group">
+    <article id={cardId} className="flex flex-col group">
       <div className="relative mb-10">
         <img
           src={mediaUrl(event.image) ?? EVENT_PLACEHOLDER_IMAGE}

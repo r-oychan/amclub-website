@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -130,6 +131,8 @@ export default function FaqPage({ initialData }: { initialData?: FaqInitialData 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="max-w-3xl">
             <h1
+              id={slugifyAnchor(page?.introHeading ?? page?.title ?? 'Frequently Asked Questions')}
+              data-anchor-heading=""
               className="font-heading text-primary mb-4"
               style={{
                 fontSize: '38.4px',
@@ -160,10 +163,12 @@ export default function FaqPage({ initialData }: { initialData?: FaqInitialData 
         groups.map((g) => (
           <FaqAccordion
             key={g.key}
+            anchorId={g.key === UNCATEGORIZED_KEY ? 'general' : g.key}
             heading={g.name}
             subheading={g.description}
             items={g.items.map((it) => ({
               question: it.question,
+              slug: it.slug,
               answer: it.answer && it.answer.length > 0
                 ? <FaqAnswerBlocks blocks={it.answer} />
                 : '',

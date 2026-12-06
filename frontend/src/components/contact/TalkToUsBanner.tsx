@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { slugifyAnchor } from '../../lib/anchor';
 
 interface Props {
   heading: string;
@@ -13,8 +14,11 @@ export function TalkToUsBanner({
   ctaHref,
   ctaIsExternal = true,
 }: Props) {
+  const sectionId = slugifyAnchor(heading, 'talk-to-us');
   return (
     <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
       style={{
         backgroundImage:
           'radial-gradient(82% 95% at 111.1% 145.9%, rgb(107, 187, 174) 0%, rgb(0, 30, 98) 100%)',
@@ -27,6 +31,7 @@ export function TalkToUsBanner({
           style={{ gap: '32px', padding: '32px' }}
         >
           <h2
+            data-anchor-heading={sectionId ? '' : undefined}
             className="font-heading"
             style={{
               fontSize: '38.4px',

@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import { ArrowLink } from '../shared/ArrowLink';
 import type { CtaIconName } from '../shared/CtaIcon';
 
@@ -22,6 +23,10 @@ interface RestaurantCardProps {
   ctas: RestaurantCardCta[];
   /** Label for the auto-prepended detail-page link. Defaults to "Read More". */
   readMoreLabel?: string;
+  /** Primary HTML `id` attribute (omit when rendering a duplicate responsive copy). */
+  anchorId?: string;
+  /** Responsive alias (`data-anchor-id`) for mobile-only duplicate cards. */
+  anchorAlias?: string;
 }
 
 export function RestaurantCard({
@@ -36,8 +41,11 @@ export function RestaurantCard({
   smartCasual,
   ctas,
   readMoreLabel = 'Read More',
+  anchorId,
+  anchorAlias,
 }: RestaurantCardProps) {
   const detailHref = `/dining/${slug}`;
+  const resolvedId = anchorAlias ? undefined : (anchorId ?? slugifyAnchor(slug, name));
 
   // The CMS introduced a `smartCasual` boolean to replace the legacy free-text
   // `dressCode`. Until every entry is migrated, also treat dressCode === "Smart Casual"
@@ -56,7 +64,12 @@ export function RestaurantCard({
   );
 
   return (
-    <article className="group">
+    <article
+      id={resolvedId}
+      data-anchor-id={anchorAlias}
+      data-spy-anchor={resolvedId || anchorAlias ? 'true' : undefined}
+      className="group"
+    >
       <div className="relative">
         <div className="overflow-hidden h-[220px] md:h-[375px]">
           <img
@@ -74,7 +87,10 @@ export function RestaurantCard({
         )}
       </div>
 
-      <h3 className="font-heading text-2xl md:text-[32px] font-normal italic text-primary leading-[1] mt-4 mb-3">
+      <h3
+        data-anchor-heading={resolvedId || anchorAlias ? '' : undefined}
+        className="font-heading text-2xl md:text-[32px] font-normal italic text-primary leading-[1] mt-4 mb-3"
+      >
         {name}
       </h3>
 

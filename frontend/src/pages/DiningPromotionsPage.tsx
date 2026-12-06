@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUrlHash } from '../hooks/use-url-hash';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { Hero } from '../components/blocks/Hero';
 import { CtaBanner } from '../components/blocks/CtaBanner';
@@ -364,10 +365,14 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
         />
       )}
 
-      <section className="bg-white py-10 md:py-14">
+      <section data-custom-hash-spy="true" className="bg-white py-10 md:py-14">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
           {data.promotionsHeading && (
-            <h1 className="font-heading text-[28px] md:text-[38.4px] font-light text-accent leading-[1.1] mb-1">
+            <h1
+              id={slugifyAnchor(data.promotionsHeading, 'promotions')}
+              data-anchor-heading=""
+              className="font-heading text-[28px] md:text-[38.4px] font-light text-accent leading-[1.1] mb-1"
+            >
               {data.promotionsHeading}
             </h1>
           )}
@@ -426,32 +431,38 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
                 <p className="text-primary/60 italic py-10">No promotions available right now.</p>
               ) : (
                 <div className="flex flex-col gap-y-20">
-                  {availableTags.map((tag) => {
-                    const items = groups.get(tag) ?? [];
-                    return (
-                      <section
-                        key={tag}
-                        id={`promo-${tag}`}
-                        data-tag={tag}
-                        ref={(el) => {
-                          if (el) sectionRefs.current.set(tag, el);
-                          else sectionRefs.current.delete(tag);
-                        }}
-                        className="scroll-mt-28"
-                      >
-                        <div className="flex flex-col gap-y-16">
-                          {items.map((p) => {
-                            const imgs = imagesOf(p);
-                            const menuHref = p.restaurant?.menuUrl ?? undefined;
-                            return (
-                              <article key={p.documentId} className="max-w-[680px] mx-auto w-full">
-                                <PromotionSlider images={imgs} alt={p.title} />
-                                <p className="mt-5 text-[13.6px] font-bold uppercase tracking-[0.08em] text-accent">
-                                  {p.isClubWide ? 'Club-wide' : (p.restaurant?.name ?? tag)}
-                                </p>
-                                <h3 className="font-heading text-2xl md:text-[28px] font-normal italic text-primary leading-[1.1] mt-2 mb-2">
-                                  {p.title}
-                                </h3>
+                  {(() => {
+                    const promoSlug = createSlugger();
+                    return availableTags.map((tag) => {
+                      const items = groups.get(tag) ?? [];
+                      return (
+                        <section
+                          key={tag}
+                          id={`promo-${tag}`}
+                          data-tag={tag}
+                          ref={(el) => {
+                            if (el) sectionRefs.current.set(tag, el);
+                            else sectionRefs.current.delete(tag);
+                          }}
+                          className="scroll-mt-28"
+                        >
+                          <div className="flex flex-col gap-y-16">
+                            {items.map((p) => {
+                              const imgs = imagesOf(p);
+                              const menuHref = p.restaurant?.menuUrl ?? undefined;
+                              const itemId = promoSlug(p.title);
+                              return (
+                                <article key={p.documentId} id={itemId} className="max-w-[680px] mx-auto w-full">
+                                  <PromotionSlider images={imgs} alt={p.title} />
+                                  <p className="mt-5 text-[13.6px] font-bold uppercase tracking-[0.08em] text-accent">
+                                    {p.isClubWide ? 'Club-wide' : (p.restaurant?.name ?? tag)}
+                                  </p>
+                                  <h3
+                                    data-anchor-heading={itemId ? '' : undefined}
+                                    className="font-heading text-2xl md:text-[28px] font-normal italic text-primary leading-[1.1] mt-2 mb-2"
+                                  >
+                                    {p.title}
+                                  </h3>
                                 {p.summary && (
                                   <p className="text-[15px] text-primary/80 leading-[1.5]">{p.summary}</p>
                                 )}
@@ -472,9 +483,10 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
                             );
                           })}
                         </div>
-                      </section>
-                    );
-                  })}
+                        </section>
+                      );
+                    });
+                  })()}
                 </div>
               )}
             </div>

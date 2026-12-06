@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 import type { CollageImage, CtaButton } from '../../lib/types';
 import { Button } from '../shared/Button';
 import { CtaIcon } from '../shared/CtaIcon';
@@ -70,9 +71,12 @@ export function MembershipCommunityCollage({
 
   if (!images || images.length === 0) return null;
   const visible = images.slice(0, SLOTS.length);
+  const sectionId = slugifyAnchor(heading, 'community');
 
   return (
     <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
       ref={sectionRef}
       className="bg-bg pt-16 md:pt-24 pb-20 md:pb-28 overflow-hidden"
     >
@@ -113,7 +117,10 @@ export function MembershipCommunityCollage({
               }`}
               style={{ transitionDelay: '120ms' }}
             >
-              <h2 className="font-heading italic font-light text-primary mb-6 text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em]">
+              <h2
+                data-anchor-heading={sectionId ? '' : undefined}
+                className="font-heading italic font-light text-primary mb-6 text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em]"
+              >
                 {heading}
               </h2>
               {body && (

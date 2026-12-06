@@ -1,6 +1,7 @@
 import { Markdown } from '../shared/Markdown';
 import { DetailSection } from './DetailSection';
 import { CtaButton, type CtaLink } from '../shared/CtaButton';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import { resolveIcon, type DetailIconName } from '../../lib/detailIcons';
 
 /**
@@ -35,10 +36,13 @@ export interface ImageTextPanel {
  */
 export function ImageTextPanels({ panels }: { panels?: ImageTextPanel[] }) {
   if (!panels || panels.length === 0) return null;
+  const panelSlug = createSlugger();
   return (
     <section className="bg-bg pb-[120px]">
       <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '120px' }}>
         {panels.map((panel, idx) => {
+          const panelId = panelSlug(panel.heading);
+          const subSectionSlug = createSlugger(panelId);
           const imageOnLeft = (panel.imagePosition ?? (idx % 2 === 0 ? 'left' : 'right')) === 'left';
           // By default the image stays pinned near the top of the viewport
           // while a long text column scrolls past. Pass `slideWithText` on
@@ -60,6 +64,7 @@ export function ImageTextPanels({ panels }: { panels?: ImageTextPanel[] }) {
           const textEl = (
             <div className="flex flex-col flex-1" style={{ gap: '32px' }}>
               <h2
+                data-anchor-heading={panelId ? '' : undefined}
                 className="font-heading text-primary"
                 style={{
                   fontSize: '38.4px',
@@ -101,7 +106,7 @@ export function ImageTextPanels({ panels }: { panels?: ImageTextPanel[] }) {
                   ? 'clock'
                   : resolveIcon(panel.subheading);
                 return (
-                  <DetailSection icon={subIcon} title={panel.subheading}>
+                  <DetailSection icon={subIcon} title={panel.subheading} anchorId={subSectionSlug(panel.subheading) ?? slugifyAnchor(panel.subheading)}>
                     <div className="flex flex-col" style={{ gap: '20px' }}>
                       {panel.bullets && panel.bullets.length > 0 && (
                         <ul className="list-disc pl-6 flex flex-col" style={{ gap: '8px' }}>
@@ -185,9 +190,14 @@ export function ImageTextPanels({ panels }: { panels?: ImageTextPanel[] }) {
               {panel.extraSections && panel.extraSections.length > 0 && (
                 <div className="flex flex-col" style={{ gap: '24px' }}>
                   {panel.extraSections.map((extra, ei) => (
-                    <DetailSection key={ei} icon={extra.icon ?? resolveIcon(extra.title)} title={extra.title}>
+                    <DetailSection
+                      key={ei}
+                      icon={extra.icon ?? resolveIcon(extra.title)}
+                      title={extra.title}
+                      anchorId={subSectionSlug(extra.title)}
+                    >
                       <div className="flex flex-col" style={{ gap: '12px' }}>
-                        {extra.content && <Markdown compact>{extra.content}</Markdown>}
+                        {extra.content && <Markdown compact anchorPrefix={panelId}>{extra.content}</Markdown>}
                         {Array.isArray(extra.bullets) && extra.bullets.length > 0 && (
                           <ul className="list-disc pl-6 flex flex-col" style={{ gap: '6px' }}>
                             {extra.bullets.map((b, bi) => (
@@ -214,6 +224,8 @@ export function ImageTextPanels({ panels }: { panels?: ImageTextPanel[] }) {
           return (
             <div
               key={`${panel.heading}-${idx}`}
+              id={panelId}
+              data-spy-anchor={panelId ? 'true' : undefined}
               className="flex flex-col lg:flex-row items-start"
               style={{ gap: '60px' }}
             >

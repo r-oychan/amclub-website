@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { StatItem } from '../../lib/types';
 
 export function StatsCounter({
@@ -11,8 +12,13 @@ export function StatsCounter({
   stats: StatItem[];
   dark?: boolean;
 }) {
+  const sectionId = slugifyAnchor(heading, label ?? 'stats');
   return (
-    <section className={`py-16 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`py-16 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {label && (
           <p className={`text-sm font-bold uppercase tracking-widest mb-8 text-center ${dark ? 'text-secondary' : 'text-accent'}`}>
@@ -21,6 +27,7 @@ export function StatsCounter({
         )}
         {heading && (
           <h2
+            data-anchor-heading={sectionId ? '' : undefined}
             className={`font-heading italic text-center mb-12 md:mb-16 ${dark ? 'text-white' : 'text-primary'}`}
             style={{ fontSize: 'clamp(1.75rem, 2vw + 1rem, 2.4rem)', fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.1 }}
           >

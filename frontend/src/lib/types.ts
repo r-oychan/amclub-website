@@ -68,6 +68,8 @@ export interface FeatureItem {
 
 export interface FaqItem {
   question: string;
+  /** Optional stable slug for `#slug` deep-linking (defaults to slugified question). */
+  slug?: string;
   /** Plain string for legacy callers, or a React node for blocks-rendered answers. */
   answer: string | import('react').ReactNode;
 }

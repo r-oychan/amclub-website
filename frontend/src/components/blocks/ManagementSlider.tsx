@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 import type { TeamMember } from '../../lib/types';
 
 export function ManagementSlider({
@@ -17,9 +18,14 @@ export function ManagementSlider({
 
   if (members.length === 0) return null;
   const showNav = members.length > 1;
+  const sectionId = slugifyAnchor(heading, 'management-team');
 
   return (
-    <section className="bg-bg py-16 md:py-24 px-4 sm:px-6 lg:px-5">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg py-16 md:py-24 px-4 sm:px-6 lg:px-5"
+    >
       <div className="max-w-[1400px] mx-auto">
         <div className="relative bg-primary text-white overflow-hidden lg:h-[775px]">
           {/* Logo watermark */}
@@ -35,6 +41,7 @@ export function ManagementSlider({
           {/* Static title (aligns with content) */}
           <div className="relative pt-10 lg:pt-14 px-8 sm:px-16 lg:px-[120px]">
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className="font-heading italic text-bg"
               style={{
                 fontSize: 'clamp(1.75rem, 1.4vw + 1rem, 2.4rem)',

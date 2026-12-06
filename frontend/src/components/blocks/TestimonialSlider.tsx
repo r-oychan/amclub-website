@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 import type { TestimonialItem, CtaButton } from '../../lib/types';
 import { ArrowLink } from '../shared/ArrowLink';
 import { SectionLabel } from '../shared/SectionLabel';
@@ -47,8 +48,14 @@ export function TestimonialSlider({
     trackRef.current.scrollBy({ left: step * dir, behavior: 'smooth' });
   };
 
+  const sectionId = slugifyAnchor(heading, label);
+
   return (
-    <section className={`py-16 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`py-16 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section header: label top-left, heading right, CTA under heading */}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(160px,1fr)_3fr] gap-4 lg:gap-8 mb-10 md:mb-14">
@@ -57,6 +64,7 @@ export function TestimonialSlider({
           </div>
           <div>
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className={`heading-h2-serif max-w-3xl ${
                 dark ? 'text-white' : 'text-primary'
               }`}

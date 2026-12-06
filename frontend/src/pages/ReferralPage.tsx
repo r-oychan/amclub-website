@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -26,6 +27,9 @@ function pickStr(api: string | undefined, fb: string): string {
 }
 
 export function ReferralView({ data }: { data: ReferralData }) {
+  const slug = createSlugger();
+  const headingId = slug(data.heading, 'membership-referral');
+  const rewardsId = slug(data.rewardsLabel, 'referral-rewards');
   return (
     <>
       <DetailHeroBanner />
@@ -39,6 +43,8 @@ export function ReferralView({ data }: { data: ReferralData }) {
         <div className="max-w-5xl mx-auto px-10 flex flex-col" style={{ gap: '48px' }}>
           <div className="text-center flex flex-col items-center" style={{ gap: '20px' }}>
             <h1
+              id={headingId}
+              data-anchor-heading={headingId ? '' : undefined}
               className="font-heading text-primary"
               style={{
                 fontSize: '38.4px',
@@ -90,6 +96,8 @@ export function ReferralView({ data }: { data: ReferralData }) {
           </div>
 
           <div
+            id={rewardsId}
+            data-spy-anchor={rewardsId ? 'true' : undefined}
             className="bg-white relative"
             style={{ padding: '40px 48px', borderRadius: '8px' }}
           >
@@ -138,14 +146,18 @@ export function ReferralView({ data }: { data: ReferralData }) {
               >
                 {data.columnHeadings.newMember}
               </p>
-              {data.rows.map((row) => (
-                <div key={row.type} className="contents">
-                  <div
-                    className="border-t border-text-dark/10"
-                    style={{ gridColumn: '1 / -1', height: 0 }}
-                  />
-                  <p
-                    className="font-heading text-text-dark"
+              {data.rows.map((row) => {
+                const rowId = slugifyAnchor(row.type);
+                return (
+                  <div key={row.type} className="contents">
+                    <div
+                      className="border-t border-text-dark/10"
+                      style={{ gridColumn: '1 / -1', height: 0 }}
+                    />
+                    <p
+                      id={rowId}
+                      data-anchor-heading={rowId ? '' : undefined}
+                      className="font-heading text-text-dark"
                     style={{
                       fontSize: '20.8px',
                       fontStyle: 'italic',
@@ -182,9 +194,10 @@ export function ReferralView({ data }: { data: ReferralData }) {
                     }}
                   >
                     {row.newMember}
-                  </p>
-                </div>
-              ))}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

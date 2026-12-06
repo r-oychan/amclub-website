@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 
 export interface TestimonialQuote {
   text: string;
@@ -63,8 +64,15 @@ export function Testimonials({
   const dot_inactive = dark ? 'bg-white/40' : 'bg-primary/30';
   const chevron_color = dark ? 'text-white/80 hover:text-white' : 'text-primary/70 hover:text-primary';
 
+  const sectionId = slugifyAnchor(heading, label ?? 'testimonials');
+
   return (
-    <section className={`${bg} relative overflow-hidden`} style={{ paddingTop: '32px', paddingBottom: '32px' }}>
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className={`${bg} relative overflow-hidden`}
+      style={{ paddingTop: '32px', paddingBottom: '32px' }}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 text-center">
         {label && (
           <p
@@ -76,6 +84,7 @@ export function Testimonials({
         )}
         {heading && (
           <h2
+            data-anchor-heading={sectionId ? '' : undefined}
             className={`font-heading ${heading_color} mx-auto`}
             style={{
               fontSize: 'clamp(23.8px, 3.5vw, 39.2px)',

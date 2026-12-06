@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import rehypeRaw from 'rehype-raw';
 import { fetchAPI } from '../lib/api';
+import { createSlugger } from '../lib/anchor';
 import { isHardLink } from '../lib/links';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -190,14 +191,16 @@ function InlineBadge({ children }: { children: React.ReactNode }) {
   );
 }
 
-function IndividualCardView({ card }: { card: PricedCard }) {
+function IndividualCardView({ card, anchorId }: { card: PricedCard; anchorId?: string }) {
   return (
     <div
+      id={anchorId}
       className="relative bg-white flex flex-col overflow-hidden"
       style={{ padding: '32px 24px', gap: '20px', borderRadius: '4px' }}
     >
       {card.badge && <CornerRibbon tone={card.badgeTone}>{card.badge}</CornerRibbon>}
       <h3
+        data-anchor-heading={anchorId ? '' : undefined}
         className="font-heading text-primary"
         style={{
           fontSize: '24px',
@@ -256,7 +259,7 @@ function IndividualCardView({ card }: { card: PricedCard }) {
   );
 }
 
-function SupplementaryCardView({ card }: { card: SupplementaryCard }) {
+function SupplementaryCardView({ card, anchorId }: { card: SupplementaryCard; anchorId?: string }) {
   // Inline-pill style for `[Register here](url)` and similar links inside
   // the card description. Mirrors PILL_BASE/PILL_STYLE_BASE but scaled
   // smaller so it fits comfortably between paragraphs.
@@ -271,10 +274,12 @@ function SupplementaryCardView({ card }: { card: SupplementaryCard }) {
 
   return (
     <div
+      id={anchorId}
       className="relative bg-white flex flex-col overflow-hidden"
       style={{ padding: '32px 24px', gap: '20px', borderRadius: '4px' }}
     >
       <h3
+        data-anchor-heading={anchorId ? '' : undefined}
         className="font-heading text-primary"
         style={{
           fontSize: '24px',
@@ -325,14 +330,16 @@ function SupplementaryCardView({ card }: { card: SupplementaryCard }) {
   );
 }
 
-function CorporateCardView({ card }: { card: CorporateClassCard }) {
+function CorporateCardView({ card, anchorId }: { card: CorporateClassCard; anchorId?: string }) {
   return (
     <div
+      id={anchorId}
       className="bg-white flex flex-col"
       style={{ padding: '32px 24px', gap: '20px', borderRadius: '4px' }}
     >
       {card.badge && <InlineBadge>{card.badge}</InlineBadge>}
       <h3
+        data-anchor-heading={anchorId ? '' : undefined}
         className="font-heading text-primary"
         style={{
           fontSize: '24px',
@@ -427,16 +434,25 @@ function normalizeLinks(api: StrapiLink[] | undefined, fallback: JoiningFeesLink
 }
 
 export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
+  const slug = createSlugger();
+  const individualId = slug(data.individualHeading, 'individual-membership');
+  const corporateId = slug(data.corporateHeading, 'corporate-membership');
+  const nominationId = slug(data.nominationFeeHeading, 'nomination-fee');
+  const supplementaryId = slug(data.supplementaryHeading, 'supplementary-membership');
+  const refundId = slug(data.refundHeading, 'refund-policy');
+  const notesId = slug(data.additionalNotesHeading, 'additional-notes');
+
   return (
     <>
       <DetailHeroBanner />
       <DetailBreadcrumb parentLabel="Membership" parentHref="/membership" currentName="Joining Fees" />
 
       {/* ── Individual Membership Categories ── */}
-      <section className="bg-bg pb-[80px]">
+      <section id={individualId} data-spy-anchor={individualId ? 'true' : undefined} className="bg-bg pb-[80px]">
         <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
           <div className="text-center flex flex-col" style={{ gap: '16px' }}>
             <h2
+              data-anchor-heading={individualId ? '' : undefined}
               className="font-heading text-primary"
               style={{
                 fontSize: '38.4px',
@@ -464,17 +480,18 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
             {data.individualCards.map((c) => (
-              <IndividualCardView key={c.name} card={c} />
+              <IndividualCardView key={c.name} card={c} anchorId={slug(c.name)} />
             ))}
           </div>
         </div>
       </section>
 
       {/* ── Corporate Membership ── */}
-      <section className="bg-bg pb-[80px]">
+      <section id={corporateId} data-spy-anchor={corporateId ? 'true' : undefined} className="bg-bg pb-[80px]">
         <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
           <div className="flex flex-col" style={{ gap: '24px' }}>
             <h2
+              data-anchor-heading={corporateId ? '' : undefined}
               className="font-heading text-primary text-center"
               style={{
                 fontSize: '38.4px',
@@ -504,16 +521,18 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {data.corporateCards.map((c) => (
-              <CorporateCardView key={c.className} card={c} />
+              <CorporateCardView key={c.className} card={c} anchorId={slug(c.className)} />
             ))}
           </div>
           {(data.nominationFeeHeading || data.nominationFeeBody) && (
             <div
+              id={nominationId}
               className="bg-white flex flex-col"
               style={{ padding: '32px 28px', gap: '12px', borderRadius: '4px' }}
             >
               {data.nominationFeeHeading && (
                 <h3
+                  data-anchor-heading={nominationId ? '' : undefined}
                   className="font-heading text-primary"
                   style={{
                     fontSize: '22.4px',
@@ -538,10 +557,11 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
 
       {/* ── Supplementary Membership Categories ── */}
       {data.supplementaryCards.length > 0 && (
-        <section className="bg-bg pb-[80px]">
+        <section id={supplementaryId} data-spy-anchor={supplementaryId ? 'true' : undefined} className="bg-bg pb-[80px]">
           <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
             <div className="text-center flex flex-col" style={{ gap: '16px' }}>
               <h2
+                data-anchor-heading={supplementaryId ? '' : undefined}
                 className="font-heading text-primary"
                 style={{
                   fontSize: '38.4px',
@@ -561,7 +581,7 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {data.supplementaryCards.map((c) => (
-                <SupplementaryCardView key={c.name} card={c} />
+                <SupplementaryCardView key={c.name} card={c} anchorId={slug(c.name)} />
               ))}
             </div>
           </div>
@@ -571,8 +591,9 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
       {/* ── Refund Policy / Additional Notes ── */}
       <section className="bg-bg pb-[80px]">
         <div className="max-w-7xl mx-auto px-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <div className="flex flex-col" style={{ gap: '20px' }}>
+          <div id={refundId} data-spy-anchor={refundId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
             <h2
+              data-anchor-heading={refundId ? '' : undefined}
               className="font-heading text-primary"
               style={{
                 fontSize: '26.56px',
@@ -593,8 +614,9 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
               </p>
             ))}
           </div>
-          <div className="flex flex-col" style={{ gap: '20px' }}>
+          <div id={notesId} data-spy-anchor={notesId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
             <h2
+              data-anchor-heading={notesId ? '' : undefined}
               className="font-heading text-primary"
               style={{
                 fontSize: '26.56px',

@@ -1,4 +1,5 @@
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import { ArrowLink } from '../shared/ArrowLink';
 
 export interface CateringPillar {
@@ -28,11 +29,17 @@ export function OffsiteCateringServices({
   pillars: CateringPillar[];
   subBanner?: CateringSubBanner;
 }) {
+  const sectionId = slugifyAnchor(heading);
+  const pillarSlug = createSlugger();
   return (
-    <section className="bg-bg">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg"
+    >
       {/* Heading + intro on cream */}
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-24 pb-12 md:pb-16">
-        <SectionHeader heading={heading} body={body} ctas={ctas} />
+        <SectionHeader heading={heading} body={body} ctas={ctas} anchorId={sectionId} />
       </div>
 
       {/* Navy band with the three pillar cards */}
@@ -40,7 +47,7 @@ export function OffsiteCateringServices({
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8 lg:gap-12">
             {pillars.map((p) => (
-              <PillarCard key={p.heading} pillar={p} />
+              <PillarCard key={p.heading} pillar={p} anchorId={pillarSlug(p.heading)} />
             ))}
           </div>
         </div>
@@ -55,10 +62,12 @@ function SectionHeader({
   heading,
   body,
   ctas,
+  anchorId,
 }: {
   heading: string;
   body?: string;
   ctas?: { label: string; href?: string; isExternal?: boolean }[];
+  anchorId?: string;
 }) {
   const { ref, isVisible } = useScrollFadeIn({ threshold: 0.1, replay: false });
   const fade = isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6';
@@ -67,7 +76,10 @@ function SectionHeader({
       ref={ref}
       className={`text-center max-w-3xl mx-auto transition-all duration-700 ease-out ${fade}`}
     >
-      <h2 className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary">
+      <h2
+        data-anchor-heading={anchorId ? '' : undefined}
+        className="font-heading italic font-light text-[2rem] md:text-[2.4rem] leading-[1.1] tracking-[-0.03em] text-primary"
+      >
         {heading}
       </h2>
       {body && (
@@ -91,11 +103,12 @@ function SectionHeader({
   );
 }
 
-function PillarCard({ pillar }: { pillar: CateringPillar }) {
+function PillarCard({ pillar, anchorId }: { pillar: CateringPillar; anchorId?: string }) {
   const { ref, isVisible } = useScrollFadeIn({ threshold: 0.1, replay: false });
   const fade = isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6';
   return (
     <div
+      id={anchorId}
       ref={ref}
       className={`flex flex-col transition-all duration-700 ease-out ${fade}`}
     >
@@ -107,7 +120,10 @@ function PillarCard({ pillar }: { pillar: CateringPillar }) {
           loading="lazy"
         />
       </div>
-      <h3 className="font-heading italic font-light text-[1.66rem] leading-[1.1] text-white">
+      <h3
+        data-anchor-heading={anchorId ? '' : undefined}
+        className="font-heading italic font-light text-[1.66rem] leading-[1.1] text-white"
+      >
         {pillar.heading}
       </h3>
       <div className="mt-3 mb-5 h-px w-[90px] bg-secondary" />
@@ -132,8 +148,11 @@ function PillarCard({ pillar }: { pillar: CateringPillar }) {
 function Catering2GoBanner({ banner }: { banner: CateringSubBanner }) {
   const { ref, isVisible } = useScrollFadeIn({ threshold: 0.1, replay: false });
   const fade = isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6';
+  const bannerId = slugifyAnchor(banner.heading);
   return (
     <div
+      id={bannerId}
+      data-spy-anchor={bannerId ? 'true' : undefined}
       ref={ref}
       className={`relative bg-[#041B52] transition-all duration-700 ease-out ${fade}`}
       style={{
@@ -156,7 +175,10 @@ function Catering2GoBanner({ banner }: { banner: CateringSubBanner }) {
             />
           </div>
           <div>
-            <h3 className="font-heading italic font-light text-[1.66rem] md:text-[1.8rem] leading-[1.1] text-white mb-4">
+            <h3
+              data-anchor-heading={bannerId ? '' : undefined}
+              className="font-heading italic font-light text-[1.66rem] md:text-[1.8rem] leading-[1.1] text-white mb-4"
+            >
               {banner.heading}
             </h3>
             <p className="font-body text-[15px] md:text-[16px] font-light leading-[1.45] text-white/77 mb-6 max-w-md">

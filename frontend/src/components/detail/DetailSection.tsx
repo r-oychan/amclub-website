@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 
 type IconName =
   | 'clock'
@@ -156,18 +157,28 @@ const HEADING_STYLE: React.CSSProperties = {
 export function DetailSection({
   icon,
   title,
+  anchorId,
   children,
 }: {
   icon: IconName;
   title: string;
+  anchorId?: string;
   children: ReactNode;
 }) {
+  const resolvedId = anchorId === '' ? undefined : (anchorId ?? slugifyAnchor(title));
   return (
-    <div className="flex flex-col" style={{ gap: '24px' }}>
+    <div
+      id={resolvedId}
+      data-spy-anchor={resolvedId ? 'true' : undefined}
+      className="flex flex-col"
+      style={{ gap: '24px' }}
+    >
       {/* Header */}
       <div className="flex flex-row items-center gap-2.5">
         <SectionIcon icon={icon} />
-        <h2 style={HEADING_STYLE}>{title}</h2>
+        <h2 data-anchor-heading={resolvedId ? '' : undefined} style={HEADING_STYLE}>
+          {title}
+        </h2>
       </div>
       {/* Teal divider */}
       <div className="h-px bg-secondary" />

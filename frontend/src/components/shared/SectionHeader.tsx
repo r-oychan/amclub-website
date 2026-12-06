@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { CtaButton } from '../../lib/types';
+import { slugifyAnchor } from '../../lib/anchor';
 import { SectionLabel } from './SectionLabel';
 
 export function SectionHeader({
@@ -7,16 +8,23 @@ export function SectionHeader({
   heading,
   cta,
   dark = false,
+  anchorId,
 }: {
   label?: string;
   heading?: string;
   cta?: CtaButton;
   dark?: boolean;
+  anchorId?: string;
 }) {
   if (!label && !heading) return null;
+  const resolvedId = anchorId === '' ? undefined : (anchorId ?? slugifyAnchor(heading, label));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(160px,1fr)_3fr] gap-4 lg:gap-8 mb-10 md:mb-14">
+    <div
+      id={!heading ? resolvedId : undefined}
+      data-spy-anchor={!heading && resolvedId ? 'true' : undefined}
+      className="grid grid-cols-1 lg:grid-cols-[minmax(160px,1fr)_3fr] gap-4 lg:gap-8 mb-10 md:mb-14"
+    >
       {/* Left column — section label (top-left) */}
       <div className="pt-2">
         {label && <SectionLabel label={label} dark={dark} />}
@@ -26,6 +34,9 @@ export function SectionHeader({
       <div>
         {heading && (
           <h2
+            id={resolvedId}
+            data-anchor-heading=""
+            data-spy-anchor={resolvedId ? 'true' : undefined}
             className={`heading-h2-serif ${
               dark ? 'text-white' : 'text-primary'
             } ${cta ? 'mb-6' : ''}`}

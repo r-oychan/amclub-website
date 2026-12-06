@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -25,6 +26,28 @@ const mediaUrl = (m?: StrapiMedia | null): string | undefined => {
   if (!m?.url) return undefined;
   if (/^https?:/i.test(m.url)) return m.url;
   return `${STRAPI_URL}${m.url}`;
+};
+
+const injectHeadingAnchors = (rawHtml: string): string => {
+  if (!rawHtml) return '';
+  const slug = createSlugger();
+  return rawHtml.replace(
+    /<(h[1-4])(\b[^>]*)>([\s\S]*?)<\/\1>/gi,
+    (match, tag: string, attrs: string, inner: string) => {
+      if (/\bid\s*=/i.test(attrs)) return match;
+      const text = inner
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&#0*39;|&apos;/gi, "'")
+        .replace(/&quot;/gi, '"')
+        .trim();
+      const id = slug(text);
+      if (!id) return match;
+      const spy = tag.toLowerCase() === 'h2' ? ' data-spy-anchor="true"' : '';
+      return `<${tag}${attrs} id="${id}" data-anchor-heading=""${spy}>${inner}</${tag}>`;
+    },
+  );
 };
 
 export interface NewsArticleInitialData { article: StrapiNewsArticle }
@@ -72,7 +95,8 @@ export default function NewsArticlePage({ initialData }: { initialData?: NewsArt
     );
   }
 
-  const html = article.htmlBody?.html ?? '';
+  const html = injectHeadingAnchors(article.htmlBody?.html ?? '');
+  const titleId = slugifyAnchor(article.title, 'article');
 
   return (
     <PageFade loaded={loaded}>
@@ -88,6 +112,8 @@ export default function NewsArticlePage({ initialData }: { initialData?: NewsArt
               {article.category && <span className="text-primary/60 uppercase tracking-wide">{article.category}</span>}
             </div>
             <h1
+              id={titleId}
+              data-anchor-heading={titleId ? '' : undefined}
               className="font-heading text-primary"
               style={{ fontSize: '38.4px', fontWeight: 300, fontStyle: 'italic', letterSpacing: '-1.152px', lineHeight: '42.24px' }}
             >

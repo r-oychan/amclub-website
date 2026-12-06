@@ -9,9 +9,10 @@ export function PhotoGallery({ images }: { images: string[] }) {
     url.startsWith('http') ? url : `${url}`;
 
   return (
-    <section className="py-10 bg-bg overflow-hidden">
+    <section id="photo-gallery" data-spy-anchor="true" className="py-10 bg-bg overflow-hidden">
       <div className="max-w-7xl mx-auto px-10">
         <h2
+          data-anchor-heading=""
           className="font-heading text-primary text-center mb-8"
           style={{ fontSize: '26.56px', fontWeight: 300, fontStyle: 'italic' }}
         >

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import type { CtaLink } from '../shared/CtaButton';
 import { isHardLink } from '../../lib/links';
 
@@ -40,11 +41,18 @@ export function StepsRow({
   iconStyle?: StepIconStyle;
 }) {
   const icon = ICON_FRAME[iconStyle];
+  const sectionId = slugifyAnchor(heading, 'steps');
+  const stepSlug = createSlugger();
   return (
-    <section className="py-16 bg-bg">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="py-16 bg-bg"
+    >
       <div className="max-w-7xl mx-auto px-10">
         {heading && (
           <h2
+            data-anchor-heading={sectionId ? '' : undefined}
             className="font-heading text-primary text-center mb-10"
             style={{ fontSize: '26.56px', fontWeight: 300, fontStyle: 'italic' }}
           >
@@ -52,29 +60,33 @@ export function StepsRow({
           </h2>
         )}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8">
-          {items.map((step, i) => (
-            <div key={`${step.title}-${i}`} className="flex flex-col items-center text-center">
-              <div aria-hidden className={icon.frame}>
-                {step.icon ? (
-                  <img src={step.icon} alt="" className={icon.img} loading="lazy" />
-                ) : (
-                  <div className={icon.placeholder} />
+          {items.map((step, i) => {
+            const stepId = stepSlug(step.title);
+            return (
+              <div key={`${step.title}-${i}`} id={stepId} className="flex flex-col items-center text-center">
+                <div aria-hidden className={icon.frame}>
+                  {step.icon ? (
+                    <img src={step.icon} alt="" className={icon.img} loading="lazy" />
+                  ) : (
+                    <div className={icon.placeholder} />
+                  )}
+                </div>
+                <h3
+                  data-anchor-heading={stepId ? '' : undefined}
+                  className="text-primary"
+                  style={{ fontFamily: 'Lato, sans-serif', fontSize: '24px', fontWeight: 700, lineHeight: '28px', letterSpacing: '-0.48px' }}
+                >
+                  {numbered ? `${i + 1}. ${step.title}` : step.title}
+                </h3>
+                {step.description && (
+                  <p className="text-text-dark/70 mt-1 max-w-[220px]" style={{ fontSize: '13.6px', lineHeight: '19px' }}>
+                    {step.description}
+                  </p>
                 )}
+                {step.cta && <StepLink cta={step.cta} />}
               </div>
-              <h3
-                className="text-primary"
-                style={{ fontFamily: 'Lato, sans-serif', fontSize: '24px', fontWeight: 700, lineHeight: '28px', letterSpacing: '-0.48px' }}
-              >
-                {numbered ? `${i + 1}. ${step.title}` : step.title}
-              </h3>
-              {step.description && (
-                <p className="text-text-dark/70 mt-1 max-w-[220px]" style={{ fontSize: '13.6px', lineHeight: '19px' }}>
-                  {step.description}
-                </p>
-              )}
-              {step.cta && <StepLink cta={step.cta} />}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useUrlHash } from '../hooks/use-url-hash';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { PageFade } from '../components/shared/PageFade';
@@ -52,6 +54,7 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
   const [visibleCount, setVisibleCount] = useState(8);
   const { loadMoreLabel, viewAlbumLabel } = useSiteCopy();
   const [activeAlbumSlug, setActiveAlbumSlug] = useState<string | null>(null);
+  const hash = useUrlHash();
   usePageSeo(data?.seo ?? null, !initialData);
 
   useEffect(() => {
@@ -74,8 +77,13 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
     return () => { cancelled = true; };
   }, [initialData]);
 
-  const visible = albums.slice(0, visibleCount);
-  const canLoadMore = visibleCount < albums.length;
+  const rawHash = hash.replace(/^#/, '');
+  const hashMatchIdx = rawHash
+    ? albums.findIndex((a) => (slugifyAnchor(a.slug, a.title) ?? a.slug) === rawHash)
+    : -1;
+  const effectiveVisibleCount = hashMatchIdx >= visibleCount ? hashMatchIdx + 1 : visibleCount;
+  const visible = albums.slice(0, effectiveVisibleCount);
+  const canLoadMore = effectiveVisibleCount < albums.length;
   const activeAlbum = useMemo(
     () => albums.find((a) => a.slug === activeAlbumSlug) ?? null,
     [albums, activeAlbumSlug]
@@ -83,12 +91,14 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
   const lightboxImages = activeAlbum ? toLightboxImages(activeAlbum) : [];
 
   if (!loaded) return <PageFade loaded={false}>{null}</PageFade>;
+  const headingId = slugifyAnchor(data?.introHeading ?? data?.title ?? 'Gallery');
 
   return (
     <PageFade loaded={loaded}>
       <div className="relative">
         <DetailHeroBanner imageUrl={mediaUrl(data?.heroImage)} />
         <h1
+          id={headingId}
           className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-heading text-white pointer-events-none"
           style={{ fontSize: '38.4px', fontWeight: 300, fontStyle: 'italic', letterSpacing: '-1.152px', lineHeight: '42.24px' }}
         >
@@ -112,7 +122,18 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
               <AlbumCard
                 key={album.slug}
                 album={album}
-                onOpen={() => setActiveAlbumSlug(album.slug)}
+                anchorId={slugifyAnchor(album.slug, album.title)}
+                onOpen={() => {
+                  setActiveAlbumSlug(album.slug);
+                  if (typeof window !== 'undefined') {
+                    const id = slugifyAnchor(album.slug, album.title);
+                    if (id) {
+                      const { pathname, search } = window.location;
+                      window.history.replaceState(null, '', `${pathname}${search}#${id}`);
+                      window.dispatchEvent(new HashChangeEvent('hashchange'));
+                    }
+                  }
+                }}
                 viewAlbumLabel={viewAlbumLabel}
               />
             ))}
@@ -122,7 +143,7 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
             <div className="text-center mt-12">
               <button
                 type="button"
-                onClick={() => setVisibleCount((c) => c + 4)}
+                onClick={() => setVisibleCount((c) => Math.max(c, effectiveVisibleCount) + 4)}
                 className="inline-block px-6 py-3 rounded-full font-body font-bold text-sm tracking-wide bg-primary text-white hover:bg-primary-dark transition-all duration-200 cursor-pointer"
               >
                 {loadMoreLabel}
@@ -143,11 +164,22 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
   );
 }
 
-function AlbumCard({ album, onOpen, viewAlbumLabel }: { album: StrapiGalleryAlbum; onOpen: () => void; viewAlbumLabel: string }) {
+function AlbumCard({
+  album,
+  anchorId,
+  onOpen,
+  viewAlbumLabel,
+}: {
+  album: StrapiGalleryAlbum;
+  anchorId?: string;
+  onOpen: () => void;
+  viewAlbumLabel: string;
+}) {
   const cover = mediaUrl(album.coverImage);
   const count = album.photoCount ?? album.images?.length ?? 0;
   return (
     <button
+      id={anchorId}
       type="button"
       onClick={onOpen}
       className="group text-left rounded-[32px] bg-[#EBEAE8] p-6 sm:p-10 lg:px-[72px] lg:pt-[72px] lg:pb-10 flex flex-col gap-8 cursor-pointer transition-shadow hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent/60"

@@ -1,3 +1,4 @@
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 import type { FeatureItem, CtaButton } from '../../lib/types';
 import { SectionHeader } from '../shared/SectionHeader';
 import { Button } from '../shared/Button';
@@ -39,6 +40,9 @@ export function FeatureGrid({
     />
   ) : null;
 
+  const sectionId = slugifyAnchor(heading, label);
+  const itemSlug = createSlugger();
+
   // When an asideImage is present, the heading + body live INSIDE the content
   // column (next to the image), matching the Framer "Club Advocacy" layout.
   // Without an asideImage we keep the existing label/heading split layout via SectionHeader.
@@ -46,6 +50,9 @@ export function FeatureGrid({
     <>
       {heading && (
         <h2
+          id={sectionId}
+          data-anchor-heading={sectionId ? '' : undefined}
+          data-spy-anchor={sectionId ? 'true' : undefined}
           className={`font-heading italic mb-5 ${centered ? 'text-center' : ''} ${
             dark ? 'text-white' : 'text-primary'
           }`}
@@ -102,6 +109,9 @@ export function FeatureGrid({
             {centered ? (
               heading && (
                 <h2
+                  id={sectionId}
+                  data-anchor-heading={sectionId ? '' : undefined}
+                  data-spy-anchor={sectionId ? 'true' : undefined}
                   className={`heading-h2-serif text-center mb-10 md:mb-14 ${
                     dark ? 'text-white' : 'text-primary'
                   }`}
@@ -110,7 +120,7 @@ export function FeatureGrid({
                 </h2>
               )
             ) : (
-              <SectionHeader label={label} heading={heading} cta={cta} dark={dark} />
+              <SectionHeader label={label} heading={heading} cta={cta} dark={dark} anchorId={sectionId ?? ''} />
             )}
 
             {(subheading || body) && (
@@ -145,8 +155,9 @@ export function FeatureGrid({
                 {items.map((item) => {
                   const hasIcon = !!item.icon;
                   const cardAlign = centered || hasIcon ? 'items-center text-center' : '';
+                  const cardId = itemSlug(item.heading);
                   return (
-                    <div key={item.heading} className={`flex flex-col ${cardAlign}`}>
+                    <div key={item.heading} id={cardId} className={`flex flex-col ${cardAlign}`}>
                       {hasIcon ? (
                         <img
                           src={item.icon}
@@ -162,6 +173,7 @@ export function FeatureGrid({
                         />
                       ) : null}
                       <h3
+                        data-anchor-heading={cardId ? '' : undefined}
                         className={
                           hasIcon
                             ? `font-body font-bold text-[19.2px] leading-[1.3] mb-3 ${

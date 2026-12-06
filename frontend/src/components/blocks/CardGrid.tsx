@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router';
+import { createSlugger } from '../../lib/anchor';
 import type { CardItem, CtaButton } from '../../lib/types';
 import { SectionHeader } from '../shared/SectionHeader';
 import { Button } from '../shared/Button';
@@ -50,9 +51,12 @@ export function CardGrid({
       ) : (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className={`grid grid-cols-1 ${colClass} gap-8`}>
-            {items.map((item, i) => (
-              <DefaultCard key={i} item={item} variant={variant} />
-            ))}
+            {(() => {
+              const slug = createSlugger();
+              return items.map((item, i) => (
+                <DefaultCard key={i} item={item} variant={variant} anchorId={slug(item.name ?? item.title)} />
+              ));
+            })()}
           </div>
         </div>
       )}
@@ -209,6 +213,7 @@ function EventMarquee({ items }: { items: CardItem[] }) {
   return (
     <div
       ref={viewportRef}
+      data-no-scroll-spy="true"
       className="relative w-full overflow-x-auto overflow-y-hidden mt-4 group cursor-grab select-none active:cursor-grabbing [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
@@ -219,20 +224,23 @@ function EventMarquee({ items }: { items: CardItem[] }) {
       onClickCapture={handleClickCapture}
     >
       <div className="flex gap-6 w-max">
-        {loop.map((item, i) => (
-          <EventCard key={i} item={item} />
-        ))}
+        {(() => {
+          const slug = createSlugger('event');
+          return loop.map((item, i) => (
+            <EventCard key={i} item={item} anchorId={i < items.length ? slug(item.title) : undefined} />
+          ));
+        })()}
       </div>
     </div>
   );
 }
 
-function EventCard({ item }: { item: CardItem }) {
+function EventCard({ item, anchorId }: { item: CardItem; anchorId?: string }) {
   const [month, day] = (item.date ?? '').split(' ');
   // The marquee container is the `group` — hovering ANY card lights up
   // every title at once, matching the Framer prototype.
   const inner = (
-    <div className="flex-shrink-0 w-[344px]">
+    <div id={!item.href ? anchorId : undefined} className="flex-shrink-0 w-[344px]">
       {item.image && (
         <div className="relative mb-10">
           <img
@@ -266,15 +274,15 @@ function EventCard({ item }: { item: CardItem }) {
   );
   if (!item.href) return inner;
   return (
-    <Link to={item.href} draggable={false} className="block">
+    <Link id={anchorId} to={item.href} draggable={false} className="block">
       {inner}
     </Link>
   );
 }
 
-function DefaultCard({ item, variant }: { item: CardItem; variant: string }) {
+function DefaultCard({ item, variant, anchorId }: { item: CardItem; variant: string; anchorId?: string }) {
   return (
-    <div className="rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-shadow flex flex-col">
+    <div id={anchorId} className="rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-shadow flex flex-col">
       {item.image && (
         <div className="h-52 overflow-hidden">
           <img src={item.image} alt={item.name ?? item.title ?? ''} className="w-full h-full object-cover" />
@@ -284,7 +292,10 @@ function DefaultCard({ item, variant }: { item: CardItem; variant: string }) {
         {item.category && (
           <p className="text-xs text-secondary font-bold uppercase tracking-wide mb-1">{item.category}</p>
         )}
-        <h3 className="font-heading text-xl font-bold text-primary mb-1">
+        <h3
+          data-anchor-heading={anchorId ? '' : undefined}
+          className="font-heading text-xl font-bold text-primary mb-1"
+        >
           {item.name ?? item.title}
         </h3>
         {item.type && <p className="text-xs text-accent font-semibold uppercase mb-2">{item.type}</p>}
