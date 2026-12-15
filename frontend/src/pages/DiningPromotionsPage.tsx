@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUrlHash } from '../hooks/use-url-hash';
-import { createSlugger, slugifyAnchor } from '../lib/anchor';
+import {
+  createSlugger,
+  hasUserScrolled,
+  isProgrammaticScrollActive,
+  pushUrlHash,
+  replaceUrlHashSilently,
+  scrollToAnchorElement,
+  slugifyAnchor,
+} from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { Hero } from '../components/blocks/Hero';
 import { CtaBanner } from '../components/blocks/CtaBanner';
@@ -239,9 +247,21 @@ function groupPromotions(promotions: StrapiPromotion[]): Map<Tag, StrapiPromotio
   return ordered;
 }
 
-function tagFromHash(availableTags: readonly Tag[], hash: string): Tag | null {
-  const slug = hash.replace(/^#promo-/, '');
-  return slug && availableTags.includes(slug) ? slug : null;
+function tagFromHash(groups: Map<Tag, StrapiPromotion[]>, hash: string): Tag | null {
+  if (!hash || hash === '#') return null;
+  if (hash.startsWith('#promo-')) {
+    const slug = hash.slice('#promo-'.length);
+    return slug && groups.has(slug) ? slug : null;
+  }
+  const targetId = hash.slice(1);
+  if (!targetId) return null;
+  const promoSlug = createSlugger();
+  for (const [tag, items] of groups) {
+    for (const p of items) {
+      if (promoSlug(p.title) === targetId) return tag;
+    }
+  }
+  return null;
 }
 
 export interface DiningPromotionsInitialData { data: StrapiDiningPromotionsPage; promotions: StrapiPromotion[] }
@@ -250,12 +270,10 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
   const [data, setData] = useState<StrapiDiningPromotionsPage | null>(initialData?.data ?? null);
   const [promotions, setPromotions] = useState<StrapiPromotion[]>(initialData?.promotions ?? []);
   const [loaded, setLoaded] = useState(Boolean(initialData));
-  // Seed the active tag from the URL hash if one is present (e.g. arrived via
-  // /dining/dining-promotion#promo-central). Lazy-init so we don't setState
-  // inside an effect.
-  // Hash-driven seed runs after promos load (we need availableTags to validate
-  // the hash slug), so init to null here and let the post-load effect set it.
-  const [activeTag, setActiveTag] = useState<Tag | null>(null);
+  // Track explicit user/spy tag selection keyed to the hash it produced so
+  // external `#hash` navigations (Back/Forward, header `#` clicks) naturally
+  // supersede stale state without calling setState inside an effect.
+  const [overrideTag, setOverrideTag] = useState<{ forHash: string; tag: Tag } | null>(null);
   usePageSeo(data?.seo ?? null, !initialData);
   const sectionRefs = useRef<Map<Tag, HTMLElement>>(new Map());
 
@@ -280,35 +298,20 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
 
   const groups = useMemo(() => groupPromotions(promotions), [promotions]);
   const availableTags = useMemo(() => Array.from(groups.keys()), [groups]);
-  // Derive display state: user-clicked > URL hash > first available tag.
-  // All three sources are computed during render so we avoid the
-  // react-hooks/set-state-in-effect violation that would come from seeding
-  // `activeTag` inside the post-load effect.
   const hash = useUrlHash();
-  const hashTag = useMemo(() => tagFromHash(availableTags, hash), [availableTags, hash]);
-  const displayedActiveTag: Tag | null = activeTag ?? hashTag ?? availableTags[0] ?? null;
-
-  // Scroll to the matching section if the page was opened with a
-  // `#promo-<slug>` hash. Pure side-effect — no state writes, the active
-  // tag is already derived from the hash above.
-  useEffect(() => {
-    if (!loaded || !hashTag) return;
-    // Wait one frame so refs have attached before scrolling.
-    requestAnimationFrame(() => {
-      const el = sectionRefs.current.get(hashTag);
-      if (!el) return;
-      const top = el.getBoundingClientRect().top + window.scrollY - 96;
-      window.scrollTo({ top, behavior: 'smooth' });
-    });
-  }, [loaded, hashTag]);
+  const hashTag = useMemo(() => tagFromHash(groups, hash), [groups, hash]);
+  const activeOverride = overrideTag && overrideTag.forHash === hash ? overrideTag.tag : null;
+  const displayedActiveTag: Tag | null = activeOverride ?? hashTag ?? availableTags[0] ?? null;
 
   // Scroll-spy: update the sidebar's active tag (and the URL hash) as the
-  // user scrolls between sections. We use replaceState so the browser back
-  // button isn't polluted with every scroll-driven hash change.
+  // user manually scrolls between sections. Suppressed during initial `#hash`
+  // deep-link jumps and programmatic sidebar smooth scrolls so an incoming
+  // `#promo-<slug>` link is never overwritten while passing earlier sections.
   useEffect(() => {
-    if (availableTags.length === 0) return;
+    if (!loaded || availableTags.length === 0) return;
     const observer = new IntersectionObserver(
       (entries) => {
+        if (isProgrammaticScrollActive() || !hasUserScrolled()) return;
         // Pick the entry whose top edge is closest to the top of the viewport.
         const visible = entries
           .filter((e) => e.isIntersecting)
@@ -316,11 +319,9 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
         if (visible[0]) {
           const tag = visible[0].target.getAttribute('data-tag');
           if (tag) {
-            setActiveTag(tag);
             const next = `#promo-${tag}`;
-            if (window.location.hash !== next) {
-              window.history.replaceState(null, '', next);
-            }
+            replaceUrlHashSilently(next);
+            setOverrideTag({ forHash: next, tag });
           }
         }
       },
@@ -328,21 +329,17 @@ export default function DiningPromotionsPage({ initialData }: { initialData?: Di
     );
     sectionRefs.current.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [availableTags]);
+  }, [availableTags, loaded]);
 
   const scrollToTag = (tag: Tag) => {
     const el = sectionRefs.current.get(tag);
     if (!el) return;
-    const headerOffset = 96; // sticky header height-ish
-    const top = el.getBoundingClientRect().top + window.scrollY - headerOffset;
-    window.scrollTo({ top, behavior: 'smooth' });
-    setActiveTag(tag);
-    // Push a new history entry so the back button returns the user to wherever
-    // they came from (e.g. /dining), and the URL reflects the active section.
     const next = `#promo-${tag}`;
-    if (window.location.hash !== next) {
-      window.history.pushState(null, '', next);
-    }
+    // Push a new history entry so the back button returns the user to wherever
+    // they came from (e.g. /dining), and suppress scroll-spy while scrolling.
+    pushUrlHash(next, { handled: true });
+    setOverrideTag({ forHash: next, tag });
+    scrollToAnchorElement(el, 'smooth');
   };
 
   if (!loaded) return <PageFade loaded={false}>{null}</PageFade>;

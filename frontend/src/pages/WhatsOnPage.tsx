@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router';
-import { slugifyAnchor } from '../lib/anchor';
+import { replaceUrlHashSilently, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { EVENT_PLACEHOLDER_IMAGE } from '../lib/events';
 import { Hero } from '../components/blocks/Hero';
@@ -128,13 +128,9 @@ export default function WhatsOnPage({ initialData }: { initialData?: WhatsOnInit
   }, [activeSlug, categories]);
 
   const toggleSlug = (slug: string) => {
-    setActiveSlug((cur) => {
-      const next = cur === slug ? null : slug;
-      const hash = next ? `#${next}` : ' ';
-      const url = `${window.location.pathname}${window.location.search}${hash}`;
-      window.history.replaceState(null, '', url);
-      return next;
-    });
+    const next = activeSlug === slug ? null : slug;
+    setActiveSlug(next);
+    replaceUrlHashSilently(next ? `#${next}` : '');
   };
 
   const filtered = useMemo(() => {
