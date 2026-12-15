@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useUrlHash } from '../../hooks/use-url-hash';
-import { createSlugger, slugifyAnchor } from '../../lib/anchor';
+import { createSlugger, replaceUrlHashSilently, slugifyAnchor } from '../../lib/anchor';
 import type { FaqItem, CtaButton } from '../../lib/types';
 import { SectionLabel } from '../shared/SectionLabel';
 
@@ -92,15 +92,13 @@ export function FaqAccordion({
                         const nextIndex = isOpen ? null : i;
                         setOpenIndex(nextIndex);
                         if (typeof window !== 'undefined') {
-                          const { pathname, search } = window.location;
                           const nextHash =
                             nextIndex !== null && itemIds[nextIndex]
                               ? `#${itemIds[nextIndex]}`
                               : sectionId
                                 ? `#${sectionId}`
                                 : '';
-                          window.history.replaceState(null, '', `${pathname}${search}${nextHash}`);
-                          window.dispatchEvent(new HashChangeEvent('hashchange'));
+                          replaceUrlHashSilently(nextHash);
                         }
                       }}
                       className="w-full flex items-center justify-between gap-6 py-6 text-left cursor-pointer"

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { OutletCard, OutletGroup, OutletScheduleBlock } from '../../data/contactUs';
 import { useUrlHash } from '../../hooks/use-url-hash';
-import { createSlugger, slugifyAnchor } from '../../lib/anchor';
+import { createSlugger, replaceUrlHashSilently, slugifyAnchor } from '../../lib/anchor';
 
 interface Props {
   groups: OutletGroup[];
@@ -60,10 +60,8 @@ export function OutletOperatingHours({ groups, defaultGroupId }: Props) {
                 type="button"
                 onClick={() => {
                   setSelectedId(g.id);
-                  if (typeof window !== 'undefined' && tabSlug) {
-                    const { pathname, search } = window.location;
-                    window.history.replaceState(null, '', `${pathname}${search}#hours-${tabSlug}`);
-                    window.dispatchEvent(new HashChangeEvent('hashchange'));
+                  if (tabSlug) {
+                    replaceUrlHashSilently(`#hours-${tabSlug}`);
                   }
                 }}
                 className={

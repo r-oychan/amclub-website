@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUrlHash } from '../hooks/use-url-hash';
-import { slugifyAnchor } from '../lib/anchor';
+import { replaceUrlHashSilently, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { PageFade } from '../components/shared/PageFade';
@@ -125,13 +125,9 @@ export default function GalleryPage({ initialData }: { initialData?: GalleryInit
                 anchorId={slugifyAnchor(album.slug, album.title)}
                 onOpen={() => {
                   setActiveAlbumSlug(album.slug);
-                  if (typeof window !== 'undefined') {
-                    const id = slugifyAnchor(album.slug, album.title);
-                    if (id) {
-                      const { pathname, search } = window.location;
-                      window.history.replaceState(null, '', `${pathname}${search}#${id}`);
-                      window.dispatchEvent(new HashChangeEvent('hashchange'));
-                    }
+                  const id = slugifyAnchor(album.slug, album.title);
+                  if (id) {
+                    replaceUrlHashSilently(`#${id}`);
                   }
                 }}
                 viewAlbumLabel={viewAlbumLabel}
