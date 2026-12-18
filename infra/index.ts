@@ -456,7 +456,7 @@ const app = new azure.app.ContainerApp(`${projectName}-app`, {
           { name: 'ASSISTANT_REQUEST_TAG', value: assistantRequestTag },
           { name: 'PUBLIC_SITE_URL', value: publicSiteUrl },
           { name: 'SITE_INDEXING_ALLOWED', value: pulumi.getStack() === 'prod' ? 'true' : 'false' },
-          { name: 'NEXT_HOME_ENABLED', value: pulumi.getStack() === 'dev' ? 'true' : 'false' },
+          { name: 'NEXT_HOME_ENABLED', value: process.env.NEXT_HOME_ENABLED === 'false' ? 'false' : 'true' },
           // Microsoft Entra ID SSO — consumed by strapi-plugin-sso. If
           // ssoEnabled is false (any of the 3 GitHub secrets unset on this
           // env), we still inject empty values so the plugin gracefully
@@ -481,14 +481,14 @@ const app = new azure.app.ContainerApp(`${projectName}-app`, {
         probes: [
           {
             type: azure.app.Type.Liveness,
-            httpGet: { path: '/', port: 80 },
+            httpGet: { path: '/health', port: 80 },
             initialDelaySeconds: 60,
             periodSeconds: 30,
             failureThreshold: 3,
           },
           {
             type: azure.app.Type.Startup,
-            httpGet: { path: '/', port: 80 },
+            httpGet: { path: '/health', port: 80 },
             initialDelaySeconds: 20,
             periodSeconds: 5,
             failureThreshold: 30,

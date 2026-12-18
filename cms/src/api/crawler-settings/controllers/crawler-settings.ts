@@ -1,9 +1,13 @@
 import { factories } from '@strapi/strapi';
 import type { Context } from 'koa';
 
-interface DiscoveryService { generate(file: 'robots' | 'sitemap' | 'llms'): Promise<{ body: string; status: number; type: string }> }
+type DiscoveryFile = 'robots' | 'sitemap' | 'llms' | 'llms-full';
+interface DiscoveryService {
+  generate(file: DiscoveryFile): Promise<{ body: string; status: number; type: string }>;
+}
+
 export default factories.createCoreController('api::crawler-settings.crawler-settings', ({ strapi }) => {
-  const serve = async (ctx: Context, file: 'robots' | 'sitemap' | 'llms') => {
+  const serve = async (ctx: Context, file: DiscoveryFile) => {
     // Public discovery never honors a preview token/status. The global preview
     // middleware sees this forced status and cannot replace published reads.
     ctx.query = { status: 'published' };
@@ -28,5 +32,6 @@ export default factories.createCoreController('api::crawler-settings.crawler-set
     robots: (ctx: Context) => serve(ctx, 'robots'),
     sitemap: (ctx: Context) => serve(ctx, 'sitemap'),
     llms: (ctx: Context) => serve(ctx, 'llms'),
+    llmsFull: (ctx: Context) => serve(ctx, 'llms-full'),
   };
 });
