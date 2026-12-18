@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
+import { slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { Markdown } from '../components/shared/Markdown';
 import { EVENT_PLACEHOLDER_IMAGE, normalizeAmPm } from '../lib/events';
@@ -169,6 +170,8 @@ export default function EventDetailPage({ initialData }: { initialData?: EventDe
             {/* Right — Details */}
             <div className="flex flex-col" style={{ gap: '32px' }}>
               <h1
+                id={slugifyAnchor(event.title, 'event')}
+                data-anchor-heading=""
                 className="font-heading text-primary"
                 style={{
                   fontSize: '38.4px',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -107,6 +108,9 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
   const parentHref = data.parentHref ?? '/membership';
   const secondaryCta =
     data.secondaryCta?.label && data.secondaryCta.href ? data.secondaryCta : undefined;
+  const slug = createSlugger();
+  const primaryId = slug(data.heading ?? data.title, 'reciprocal-clubs');
+  const secondaryId = slug(data.secondaryHeading ?? data.secondaryImageCaption, 'partner-club');
 
   return (
     <>
@@ -134,6 +138,8 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
             </div>
             <div className="flex flex-col" style={{ gap: RIGHT_COL_GAP }}>
               <h1
+                id={primaryId}
+                data-anchor-heading={primaryId ? '' : undefined}
                 className="font-heading text-primary"
                 style={{ fontSize: '38.4px', fontWeight: 300, fontStyle: 'italic', lineHeight: 1.1 }}
               >
@@ -162,7 +168,7 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
 
       {/* ── Block 2 — secondary image + Tower Club partnership content ── */}
       {(data.secondaryImage?.url || data.secondaryHeading) && (
-        <section className="bg-bg">
+        <section id={secondaryId} data-spy-anchor={secondaryId ? 'true' : undefined} className="bg-bg">
           <div className="max-w-7xl mx-auto px-10 pb-[120px]">
             <div className="flex flex-col lg:flex-row" style={{ gap: BLOCK_GAP }}>
               <div className="lg:w-[52%] shrink-0">
@@ -193,6 +199,7 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
               <div className="flex flex-col" style={{ gap: RIGHT_COL_GAP }}>
                 {data.secondaryHeading && (
                   <h2
+                    data-anchor-heading={secondaryId ? '' : undefined}
                     className="font-heading text-primary"
                     style={{ fontSize: '32px', fontWeight: 300, fontStyle: 'italic', lineHeight: 1.1 }}
                   >
@@ -204,9 +211,14 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
                     <CtaButton cta={{ ...secondaryCta, label: secondaryCta.label!, href: secondaryCta.href! }} />
                   </div>
                 )}
-                {data.secondaryBody && <Markdown>{data.secondaryBody}</Markdown>}
+                {data.secondaryBody && <Markdown anchorPrefix={secondaryId}>{data.secondaryBody}</Markdown>}
                 {(data.operatingHoursSections ?? []).map((section, idx) => (
-                  <DetailSection key={idx} icon="clock" title={section.title ?? ''}>
+                  <DetailSection
+                    key={idx}
+                    icon="clock"
+                    title={section.title ?? ''}
+                    anchorId={slug(section.title, `operating-hours-${idx + 1}`)}
+                  >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
                       {(section.rows ?? []).map((row, j) => (
                         <div key={j} className="flex flex-col gap-1">
@@ -226,7 +238,11 @@ export default function ReciprocalClubsPage({ initialData }: { initialData?: Rec
                   </DetailSection>
                 ))}
                 {data.notes && (
-                  <DetailSection icon="reservation" title={data.notesHeading ?? 'Important things to note'}>
+                  <DetailSection
+                    icon="reservation"
+                    title={data.notesHeading ?? 'Important things to note'}
+                    anchorId={slugifyAnchor(data.notesHeading ?? 'Important things to note')}
+                  >
                     <ul className="list-disc pl-6 flex flex-col gap-2 text-text-dark marker:text-accent" style={{ fontSize: '19.2px', lineHeight: '26.88px' }}>
                       {data.notes
                         .split('\n')

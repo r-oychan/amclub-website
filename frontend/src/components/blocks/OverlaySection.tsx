@@ -1,9 +1,12 @@
 import type { ReactNode, CSSProperties } from 'react';
 import { ArrowLink, BorderedArrowLink } from '../shared/ArrowLink';
 import type { CtaIconName } from '../shared/CtaIcon';
+import { slugifyAnchor } from '../../lib/anchor';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
 
 export interface OverlaySectionProps {
+  /** Optional explicit anchor id for `#slug` deep-linking (defaults to slugified heading). */
+  anchorId?: string;
   /** Horizontal position of the text panel */
   textPosition?: 'left' | 'right';
   /** Vertical alignment: 'start' = text top, 'center' = centered, 'end' = text bottom */
@@ -29,6 +32,7 @@ export interface OverlaySectionProps {
 }
 
 export function OverlaySection({
+  anchorId,
   textPosition = 'left',
   textVerticalAlign,
   textBgColor,
@@ -43,6 +47,7 @@ export function OverlaySection({
   logo,
   children,
 }: OverlaySectionProps) {
+  const sectionId = anchorId === '' ? undefined : (anchorId ?? slugifyAnchor(heading));
   const isLeft = textPosition === 'left';
   const vAlign = textVerticalAlign ?? (isLeft ? 'end' : 'center');
   const isDark = textTheme === 'light';
@@ -83,7 +88,10 @@ export function OverlaySection({
   const content = children ?? (
     <>
       {heading && (
-        <h2 className={`heading-h2-serif mb-5 ${isDark ? '' : 'text-primary'}`}>
+        <h2
+          data-anchor-heading={sectionId ? '' : undefined}
+          className={`heading-h2-serif mb-5 ${isDark ? '' : 'text-primary'}`}
+        >
           {heading}
         </h2>
       )}
@@ -163,7 +171,7 @@ export function OverlaySection({
   /* ── Center: CSS Grid with overlapping columns ────────── */
   if (vAlign === 'center') {
     return (
-      <section className="py-6 md:py-10">
+      <section id={sectionId} data-spy-anchor={sectionId ? 'true' : undefined} className="py-6 md:py-10">
         <div ref={enterRef} className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-12">
             <div
@@ -197,7 +205,7 @@ export function OverlaySection({
   /* ── End: image first, text overlaps from below ────────── */
   if (vAlign === 'end') {
     return (
-      <section className="py-6 md:py-10">
+      <section id={sectionId} data-spy-anchor={sectionId ? 'true' : undefined} className="py-6 md:py-10">
         <div ref={enterRef} className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className={`${mobileBleed} ${imgOffset} ${imgFadeClass}`}>
             <img
@@ -216,7 +224,7 @@ export function OverlaySection({
 
   /* ── Start: text first, image overlaps from below ──────── */
   return (
-    <section className="py-6 md:py-10">
+    <section id={sectionId} data-spy-anchor={sectionId ? 'true' : undefined} className="py-6 md:py-10">
       <div
         ref={enterRef}
         className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:block"

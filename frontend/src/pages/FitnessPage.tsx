@@ -151,6 +151,7 @@ export default function FitnessPage({ initialData }: { initialData?: FitnessInit
 
       {data.moreActivities && moreItems.length > 0 && (
         <ThreeColGrid
+          anchorId="more-activities"
           columns={data.moreActivities.columns === '2' ? 2 : 3}
           items={moreItems}
         />

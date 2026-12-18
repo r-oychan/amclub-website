@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createSlugger, slugifyAnchor } from '../../lib/anchor';
 
 /* ─── Icons (inlined from Framer SVG sources) ─────────────────── */
 
@@ -85,8 +86,16 @@ export function ChildSafetySection(props: ChildSafetyProps = {}) {
     return () => obs.disconnect();
   }, []);
 
+  const sectionId = slugifyAnchor(heading, 'child-safety');
+  const featureSlug = createSlugger();
+
   return (
-    <section ref={sectionRef} className="relative bg-white">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      ref={sectionRef}
+      className="relative bg-white"
+    >
       {/* Layered wrapper: green band on top, climbing-wall image bleeding below.
           No overflow-hidden — the floating badge sits 40-48px above the green band
           and would be clipped if any ancestor hid overflow. The climbing-wall image
@@ -131,6 +140,7 @@ export function ChildSafetySection(props: ChildSafetyProps = {}) {
             }`}
           >
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className="font-serif italic font-light text-white text-[28px] md:text-[38.4px]"
               style={{ lineHeight: 1.1, letterSpacing: '-0.03em' }}
             >
@@ -147,14 +157,20 @@ export function ChildSafetySection(props: ChildSafetyProps = {}) {
               visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
             }`}
           >
-            {features.map(({ Icon, label }) => (
-              <div key={label} className="flex flex-col items-center text-center">
-                <Icon className="h-[60px] w-[60px] md:h-[70px] md:w-[70px]" />
-                <h3 className="mt-3 md:mt-4 text-[15px] md:text-[17.6px] font-bold text-white">
-                  {label}
-                </h3>
-              </div>
-            ))}
+            {features.map(({ Icon, label }) => {
+              const featId = featureSlug(label);
+              return (
+                <div key={label} id={featId} className="flex flex-col items-center text-center">
+                  <Icon className="h-[60px] w-[60px] md:h-[70px] md:w-[70px]" />
+                  <h3
+                    data-anchor-heading={featId ? '' : undefined}
+                    className="mt-3 md:mt-4 text-[15px] md:text-[17.6px] font-bold text-white"
+                  >
+                    {label}
+                  </h3>
+                </div>
+              );
+            })}
           </div>
         </div>
 

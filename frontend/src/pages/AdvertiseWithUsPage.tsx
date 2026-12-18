@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
 import { DetailBreadcrumb } from '../components/detail/DetailBreadcrumb';
@@ -107,6 +108,8 @@ export default function AdvertiseWithUsPage({ initialData }: { initialData?: Adv
   // top-level phone/email so existing content keeps showing.
   const lc = data.locationContact;
   const locationContact = lc && (lc.locationLevel || lc.phone || lc.email) ? lc : null;
+  const slug = createSlugger();
+  const titleId = slugifyAnchor(data.heading ?? data.title, 'advertising');
 
   return (
     <>
@@ -133,6 +136,8 @@ export default function AdvertiseWithUsPage({ initialData }: { initialData?: Adv
             </div>
             <div className="flex flex-col" style={{ gap: RIGHT_COL_GAP }}>
               <h1
+                id={titleId}
+                data-anchor-heading={titleId ? '' : undefined}
                 className="font-heading text-primary"
                 style={{ fontSize: '38.4px', fontWeight: 300, fontStyle: 'italic', lineHeight: 1.1 }}
               >
@@ -164,26 +169,36 @@ export default function AdvertiseWithUsPage({ initialData }: { initialData?: Adv
 
               {/* Legacy body text-blocks — fallback only (rendered when there are
                   no Extra Sections; see `textBlocks` above). */}
-              {textBlocks.map((b, idx) => (
-                <div key={`tb-${idx}`} className="flex flex-col" style={{ gap: '20px' }}>
-                  {b.heading && (
-                    <h2
-                      className="font-heading text-primary"
-                      style={{ fontSize: '28px', fontWeight: 300, fontStyle: 'italic', lineHeight: 1.15 }}
-                    >
-                      {b.heading}
-                    </h2>
-                  )}
-                  {b.body && (
-                    <div
-                      className="font-body text-text-dark/85 whitespace-pre-line"
-                      style={{ fontSize: '17px', lineHeight: 1.55 }}
-                    >
-                      {b.body}
-                    </div>
-                  )}
-                </div>
-              ))}
+              {textBlocks.map((b, idx) => {
+                const tbId = slug(b.heading);
+                return (
+                  <div
+                    key={`tb-${idx}`}
+                    id={tbId}
+                    data-spy-anchor={tbId ? 'true' : undefined}
+                    className="flex flex-col"
+                    style={{ gap: '20px' }}
+                  >
+                    {b.heading && (
+                      <h2
+                        data-anchor-heading={tbId ? '' : undefined}
+                        className="font-heading text-primary"
+                        style={{ fontSize: '28px', fontWeight: 300, fontStyle: 'italic', lineHeight: 1.15 }}
+                      >
+                        {b.heading}
+                      </h2>
+                    )}
+                    {b.body && (
+                      <div
+                        className="font-body text-text-dark/85 whitespace-pre-line"
+                        style={{ fontSize: '17px', lineHeight: 1.55 }}
+                      >
+                        {b.body}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
               {/* Extra Sections — rendered with the facilities-style icon + title
                   subheader (DetailSection). The icon is CMS-editable; when unset
@@ -193,6 +208,7 @@ export default function AdvertiseWithUsPage({ initialData }: { initialData?: Adv
                   key={`ex-${idx}`}
                   icon={ex.icon ?? resolveIcon(ex.title ?? '')}
                   title={ex.title ?? ''}
+                  anchorId={slug(ex.title)}
                 >
                   <div className="flex flex-col" style={{ gap: '16px' }}>
                     {ex.content && <Markdown compact>{ex.content}</Markdown>}

@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { CtaButton } from '../../lib/types';
 import { Button } from '../shared/Button';
 
@@ -16,13 +17,21 @@ interface TextBlockProps {
 }
 
 function TextBlockBody({ label, heading, body, funFact, vision, mission, timeline, cta, ctas }: Omit<TextBlockProps, 'image' | 'imagePosition'>) {
+  const headingId = slugifyAnchor(heading, label);
   return (
     <>
       {label && (
         <p className="text-sm font-bold uppercase tracking-widest text-accent mb-4">{label}</p>
       )}
       {heading && (
-        <h2 className="font-heading text-3xl md:text-4xl font-bold text-primary mb-6 italic">{heading}</h2>
+        <h2
+          id={headingId}
+          data-anchor-heading={headingId ? '' : undefined}
+          data-spy-anchor={headingId ? 'true' : undefined}
+          className="font-heading text-3xl md:text-4xl font-bold text-primary mb-6 italic"
+        >
+          {heading}
+        </h2>
       )}
       {body && (
         <div className="text-text-dark/80 leading-relaxed whitespace-pre-line mb-6">{body}</div>
@@ -36,8 +45,9 @@ function TextBlockBody({ label, heading, body, funFact, vision, mission, timelin
         <p className="text-text-dark/70 text-sm mt-4 mb-6">{timeline}</p>
       )}
       {vision && (
-        <div className="mb-10">
+        <div id="our-vision" data-spy-anchor="true" className="mb-10">
           <h3
+            data-anchor-heading=""
             className="font-heading italic text-primary mb-4"
             style={{ fontSize: 'clamp(1.5rem, 1.6vw + 1rem, 1.875rem)', fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.1 }}
           >
@@ -48,8 +58,9 @@ function TextBlockBody({ label, heading, body, funFact, vision, mission, timelin
         </div>
       )}
       {mission && (
-        <div className="mb-8">
+        <div id="our-mission" data-spy-anchor="true" className="mb-8">
           <h3
+            data-anchor-heading=""
             className="font-heading italic text-primary mb-4"
             style={{ fontSize: 'clamp(1.5rem, 1.6vw + 1rem, 1.875rem)', fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.1 }}
           >

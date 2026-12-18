@@ -46,8 +46,9 @@ const cms = createServer((req, res) => {
     '/api/contact-us-page': { title: 'Fixture contact', address: ['Fixture address'], phone: '+65 1111 2222', email: 'fixture@example.com' },
     '/api/faq-page': { title: 'Fixture FAQ', introHeading: 'Fixture FAQ heading' },
     '/api/faq-categories': [],
-    '/api/faq-items': [{ documentId: 'faq-1', question: 'Fixture FAQ question', slug: 'fixture-question', category: 'general' }],
-    '/api/privacy-statement-page': { title: 'Fixture privacy', body: 'Fixture privacy body' },
+    '/api/faq-items': [{ documentId: 'faq-1', question: 'Fixture FAQ question', slug: 'fixture-question', category: 'general', answer: [{ type: 'paragraph', children: [{ type: 'text', text: 'Fixture FAQ answer text' }] }] }],
+    '/api/tac-connect-page': { title: 'TAC Connect', heading: 'Fixture TAC Connect heading', description: 'Fixture TAC Connect description' },
+    '/api/privacy-statement-page': { title: 'Fixture privacy', body: '## Data Collection\n\nFixture privacy body' },
     '/api/advertise-with-us-page': { heading: 'Fixture advertising heading', description: 'Fixture advertising body' },
     '/api/reciprocal-clubs-page': { heading: 'Fixture reciprocity heading', description: 'Fixture reciprocity body' },
     '/api/joining-fees-page': { individualHeading: 'Fixture fee heading' },
@@ -82,8 +83,10 @@ next.stdout.on('data', (chunk) => { logs += chunk; });
 next.stderr.on('data', (chunk) => { logs += chunk; });
 const read = async (path) => {
   const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(15000) });
-  const html = (await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  return { response, html };
+  const rawHtml = await response.text();
+  const jsonLdBlocks = [...rawHtml.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => JSON.parse(m[1]));
+  const html = rawHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  return { response, html, rawHtml, jsonLdBlocks };
 };
 try {
   let ready = false;
@@ -94,7 +97,7 @@ try {
     await delay(100);
   }
   assert.ok(ready, 'SSR server ready');
-  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt']) {
+  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
     const response = await fetch(`${origin}${path}?status=draft&preview=test-preview-token`);
     assert.equal(response.status, 200, `${path} response`);
     assert.match(response.headers.get('content-type'), path.endsWith('.xml') ? /application\/xml/ : /text\/plain/);
@@ -112,6 +115,10 @@ try {
   assert.ok(first.html.includes(revision), 'CMS facts appear in HTML without JavaScript');
   assert.ok(!first.html.includes('Private draft heading'), 'public HTML excludes draft');
   assert.match(first.html, /<meta name="description" content="CMS test description"/);
+  assert.match(first.html, /property="og:locale" content="en_SG"/);
+  assert.equal(first.jsonLdBlocks.length, 1, 'public homepage renders connected Schema.org JSON-LD');
+  assert.ok(first.jsonLdBlocks[0]['@graph'].some((n) => Array.isArray(n['@type']) && n['@type'].includes('Organization')), 'homepage JSON-LD includes Organization');
+  assert.ok(first.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'WebSite'), 'homepage JSON-LD includes WebSite');
   assert.match(first.response.headers.get('cache-control'), /no-store/);
   revision = 'Published revision two';
   const second = await read('/home');
@@ -123,6 +130,7 @@ try {
   assert.equal(draft.response.status, 200);
   assert.ok(draft.html.includes('Private draft heading'), 'authenticated preview renders draft');
   assert.match(draft.html, /<meta name="robots" content="noindex, nofollow"/);
+  assert.equal(draft.jsonLdBlocks.length, 0, 'draft preview omits public JSON-LD');
   const publicAgain = await read('/home?status=draft');
   assert.ok(publicAgain.html.includes(revision), 'draft status alone does not grant draft access');
   assert.ok(!publicAgain.html.includes('Private draft heading'), 'preview does not leak into following public request');
@@ -135,12 +143,18 @@ try {
   assert.equal(about.response.status, 200);
   assert.ok(about.html.includes('Published about fixture'));
   assert.ok(about.html.includes('Fixture member'));
+  assert.ok(about.html.includes('id="fixture-committee"'), 'about SSR renders section anchor id');
+  assert.ok(about.html.includes('id="fixture-member"'), 'about SSR renders member card anchor id');
   assert.ok((await read('/about?preview=test-preview-token')).html.includes('Draft about fixture'));
   const dining = await read('/dining/fixture-venue');
   assert.equal(dining.response.status, 200);
   assert.ok(dining.html.includes('Fixture restaurant description'));
   assert.ok(dining.html.includes('12pm to 9pm'));
   assert.ok(dining.html.includes('/dining/fixture-venue'));
+  assert.ok(dining.html.includes('id="fixture-restaurant"'), 'detail SSR renders venue heading anchor id');
+  assert.ok(dining.html.includes('id="opening-hours"'), 'detail SSR renders DetailSection anchor id');
+  assert.ok(dining.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'Restaurant' && n.name === 'Fixture restaurant'), 'dining detail renders Restaurant JSON-LD');
+  assert.ok(dining.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'BreadcrumbList'), 'dining detail renders BreadcrumbList JSON-LD');
   assert.equal((await read('/dining/missing-venue')).response.status, 404);
   const cases = [
     ['/dining', 'Fixture dining heading'], ['/dining/dining-promotion', 'Fixture promotions heading'],
@@ -153,6 +167,7 @@ try {
     ['/home-sub/advertise-with-us', 'Fixture advertising heading'], ['/membership/reciprocal-clubs', 'Fixture reciprocity heading'],
     ['/membership/joining-fees', 'Fixture fee heading'], ['/membership/referal', 'Fixture referral heading'],
     ['/membership/start-application', 'Fixture application PDF'], ['/membership/niche-group-membership', 'Fixture niche heading'],
+    ['/membership/tac-connect', 'Fixture TAC Connect heading'],
     ['/fitness/aquatics/fixture', 'Fixture nested fitness description'], ['/kids/fixture', 'Fixture kids venue description'],
     ['/event-spaces/fixture', 'Fixture event venue description'], ['/coaches/aquatics/fixture-coach', 'Fixture coach biography'],
   ];
@@ -163,6 +178,19 @@ try {
     assert.match(result.response.headers.get('cache-control'), /no-store/, `${path} stays fresh`);
     assert.ok(result.html.includes('<title>'), `${path} renders metadata`);
   }
+  const faqResult = await read('/faq');
+  assert.ok(faqResult.html.includes('id="fixture-question"'), 'FAQ SSR renders question slug anchor id');
+  assert.ok(faqResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'FAQPage'), 'FAQ SSR renders FAQPage JSON-LD');
+  const eventDetailResult = await read('/whats-on/fixture-event');
+  assert.ok(eventDetailResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'Event' && n.name === 'Fixture event title'), 'Event detail renders Event JSON-LD');
+  const articleDetailResult = await read('/home-sub/club-news/fixture-article');
+  assert.ok(articleDetailResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'NewsArticle' && n.headline === 'Fixture article title'), 'Article detail renders NewsArticle JSON-LD');
+  assert.match(articleDetailResult.html, /property="og:type" content="article"/);
+  const coachDetailResult = await read('/coaches/aquatics/fixture-coach');
+  assert.ok(coachDetailResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'Person' && n.name === 'Fixture coach'), 'Coach detail renders Person JSON-LD');
+  assert.ok((await read('/privacy-statement')).html.includes('id="data-collection"'), 'privacy SSR renders markdown h2 anchor id');
+  assert.ok((await read('/home-sub/contact-us')).html.includes('id="getting-here"'), 'contact SSR renders section anchor id');
+  assert.ok((await read('/membership/joining-fees')).html.includes('id="fixture-fee-heading"'), 'joining-fees SSR renders section anchor id');
   assert.equal(fitnessReads, 1, 'catch-all metadata and body share one CMS read');
   revision = 'Updated content after migration';
   assert.ok((await read('/fitness')).html.includes(revision), 'section content updates without rebuilding');

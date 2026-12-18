@@ -2,12 +2,13 @@
 
 ## Published crawler discovery files
 
-The `crawler-settings` service generates robots.txt, sitemap.xml and llms.txt
-from published documents using an explicit frontend URL map. Query the Document
-Service directly with `status: 'published'` and page collections in batches;
-the public listing controllers can filter expired events or truncate results,
-while detail URLs still exist. Root nginx locations route to Strapi regardless
-of the Vite/Next switch. Avoid static public files that become stale after publishing.
+The `crawler-settings` service generates `robots.txt`, `sitemap.xml`, `llms.txt`,
+and `llms-full.txt` from published documents using an explicit frontend URL map.
+Query the Document Service directly with `status: 'published'` and page
+collections in batches; the public listing controllers can filter expired events
+or truncate results, while detail URLs still exist. Root nginx locations route
+to Strapi regardless of the Vite/Next switch. Avoid static public files that
+become stale after publishing.
 
 The project preview middleware can override even an explicit published read
 when the HTTP request asks for drafts. Public discovery controllers replace
