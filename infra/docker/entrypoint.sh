@@ -43,7 +43,7 @@ until wget -qO /dev/null http://127.0.0.1:1337/_health 2>/dev/null; do
 done
 echo "==> Strapi ready."
 
-# Enable only on dev until the POC is explicitly promoted.
+# Enabled across dev/uat/prod; set NEXT_HOME_ENABLED=false to roll back to Vite.
 export NEXT_HOME_ENABLED="${NEXT_HOME_ENABLED:-false}"
 export STRAPI_INTERNAL_URL="http://127.0.0.1:1337"
 if [ "$NEXT_HOME_ENABLED" = "true" ]; then

@@ -8,8 +8,19 @@ const data = {
   allowIndexing: true,
   sitemapEnabled: true,
   llmsEnabled: true,
-  // Title/summary inherit published site-config and page content.
-  robotsRules: [{ userAgent: '*', allowPaths: '', disallowPaths: '' }],
+  llmsTitle: 'The American Club Singapore',
+  // Summary inherits published site-config/page content when left blank.
+  robotsRules: [
+    { userAgent: '*', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'OAI-SearchBot', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'ChatGPT-User', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'PerplexityBot', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'Claude-SearchBot', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'Google-Extended', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'Applebot-Extended', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'GPTBot', allowPaths: '/', disallowPaths: '' },
+    { userAgent: 'ClaudeBot', allowPaths: '/', disallowPaths: '' },
+  ],
   excludedPaths: '',
 };
 if (isDryRun()) {

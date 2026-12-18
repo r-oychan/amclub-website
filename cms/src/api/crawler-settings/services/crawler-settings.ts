@@ -1,15 +1,70 @@
 import type { Core, UID } from '@strapi/strapi';
 import { factories } from '@strapi/strapi';
-import { canonicalUrl, excluded, llms, plainText, robots, sitemap, siteOrigin } from '../utils/discovery-format';
-import type { CrawlerSettings, DiscoveryPage } from '../utils/discovery-format';
+import {
+  blocksToPlainText,
+  canonicalUrl,
+  DEFAULT_CLUB_SUMMARY,
+  excluded,
+  llms,
+  llmsFull,
+  localUrl,
+  plainText,
+  robots,
+  sitemap,
+  siteOrigin,
+} from '../utils/discovery-format';
+import type {
+  CrawlerSettings,
+  DiscoveryEventFact,
+  DiscoveryFaqFact,
+  DiscoveryPage,
+  DiscoveryVenueFact,
+} from '../utils/discovery-format';
+
+interface OperatingRow { dayRange?: string; time?: string; lastOrder?: string }
+interface OperatingSection { title?: string; rows?: OperatingRow[] }
 
 interface ContentEntry {
-  title?: string; name?: string; heading?: string; introHeading?: string; slug?: string;
-  description?: string; introBody?: string; shortDescription?: string; updatedAt?: string;
+  title?: string;
+  name?: string;
+  heading?: string;
+  introHeading?: string;
+  individualHeading?: string;
+  slug?: string;
+  description?: string;
+  longDescription?: string;
+  subheading?: string;
+  subtitle?: string;
+  introBody?: string;
+  shortDescription?: string;
+  excerpt?: string;
+  summary?: string;
+  bio?: string;
+  shortBio?: string;
+  promotionsIntro?: string;
+  individualSubheading?: string;
+  cuisineType?: string;
+  dressCode?: string;
+  locationLevel?: string;
+  phone?: string;
+  email?: string;
+  menuUrl?: string;
+  date?: string;
+  time?: string;
+  location?: string;
+  updatedAt?: string;
   hero?: { heading?: string; subheading?: string };
+  aboutSection?: { heading?: string; funFactIntro?: string };
+  heritage?: { heading?: string; body?: string };
+  visionMission?: { vision?: string; mission?: string };
+  intro?: { heading?: string; body?: string };
+  locationContact?: { locationLevel?: string; phone?: string; email?: string };
+  operatingHoursSections?: OperatingSection[];
   seo?: { metaTitle?: string; metaDescription?: string; canonicalURL?: string };
 }
+
 interface PageSource { type: string; path: string; section: string; collection?: boolean }
+
 // URL structure is code; titles, summaries, canonical overrides and visibility are CMS content.
 export const SOURCES: PageSource[] = [
   { type: 'home-page', path: '/home', section: '/home' },
@@ -44,57 +99,347 @@ export const SOURCES: PageSource[] = [
   { type: 'gym-trainer', path: '/coaches/gym/', section: '/fitness', collection: true },
   { type: 'pilates-instructor', path: '/coaches/pilates/', section: '/fitness', collection: true },
 ];
+
+const SCALAR_CANDIDATES = [
+  'title',
+  'name',
+  'heading',
+  'introHeading',
+  'individualHeading',
+  'slug',
+  'description',
+  'longDescription',
+  'subheading',
+  'subtitle',
+  'introBody',
+  'shortDescription',
+  'excerpt',
+  'summary',
+  'bio',
+  'shortBio',
+  'promotionsIntro',
+  'individualSubheading',
+  'cuisineType',
+  'dressCode',
+  'locationLevel',
+  'phone',
+  'email',
+  'menuUrl',
+  'date',
+  'time',
+  'location',
+  'updatedAt',
+];
+
+const POPULATE_CANDIDATES = [
+  'seo',
+  'hero',
+  'aboutSection',
+  'heritage',
+  'visionMission',
+  'intro',
+  'locationContact',
+];
+
 const uid = (type: string) => `api::${type}.${type}` as UID.ContentType;
-const title = (entry: ContentEntry) => [entry.seo?.metaTitle, entry.name, entry.title, entry.heading, entry.introHeading, entry.hero?.heading].map(plainText).find(Boolean) || '';
+
+const titleOf = (entry: ContentEntry): string =>
+  [
+    entry.seo?.metaTitle,
+    entry.name,
+    entry.title,
+    entry.heading,
+    entry.introHeading,
+    entry.individualHeading,
+    entry.hero?.heading,
+  ]
+    .map(plainText)
+    .find(Boolean) || '';
+
+const descriptionOf = (entry: ContentEntry): string =>
+  [
+    entry.seo?.metaDescription,
+    entry.shortDescription,
+    entry.description,
+    entry.excerpt,
+    entry.summary,
+    entry.subheading,
+    entry.subtitle,
+    entry.introBody,
+    entry.promotionsIntro,
+    entry.individualSubheading,
+    entry.hero?.subheading,
+    entry.aboutSection?.funFactIntro,
+    entry.aboutSection?.heading,
+    entry.intro?.body,
+    entry.heritage?.body,
+    entry.visionMission?.mission,
+    entry.shortBio,
+    entry.bio,
+    entry.longDescription,
+  ]
+    .map(plainText)
+    .find(Boolean) || '';
+
+function resolveSiteName(
+  settings: CrawlerSettings,
+  site: { siteName?: string } | null,
+  pages: DiscoveryPage[],
+): string {
+  const explicit = settings.llmsTitle?.trim() || site?.siteName?.trim();
+  if (explicit) return explicit;
+  const homePage = pages.find((page) => new URL(page.url).pathname === '/home');
+  if (homePage?.title && !/^home(\s+page)?$/i.test(homePage.title.trim())) {
+    return homePage.title.trim();
+  }
+  if (pages.length > 0) return 'The American Club Singapore';
+  throw new Error('Publish a site name or llms title before enabling llms.txt');
+}
+
+function formatHours(sections?: OperatingSection[]): string[] {
+  const out: string[] = [];
+  for (const s of sections ?? []) {
+    for (const r of s.rows ?? []) {
+      const label = [r.dayRange, r.time].map(plainText).filter(Boolean).join(': ');
+      if (label) out.push(label);
+    }
+  }
+  return out;
+}
 
 export default factories.createCoreService('api::crawler-settings.crawler-settings', ({ strapi }: { strapi: Core.Strapi }) => ({
   async settings(): Promise<CrawlerSettings | null> {
     return await strapi.documents(uid('crawler-settings')).findFirst({ status: 'published', populate: ['robotsRules'] } as never) as unknown as CrawlerSettings | null;
   },
-  async pages(settings: CrawlerSettings, origin: string): Promise<DiscoveryPage[]> {
-    const entries = await Promise.all(SOURCES.map(async (source) => {
-      const schema = strapi.contentTypes[uid(source.type)];
-      const fields = ['title', 'name', 'heading', 'introHeading', 'slug', 'description', 'introBody', 'shortDescription', 'updatedAt'].filter((field) => field === 'updatedAt' || field in schema.attributes);
-      const populate = ['seo', 'hero'].filter((field) => field in schema.attributes);
-      const read = strapi.documents(uid(source.type));
-      if (!source.collection) {
-        const entry = await read.findFirst({ status: 'published', fields, populate } as never);
-        return { source, rows: entry ? [entry as unknown as ContentEntry] : [] };
-      }
-      const rows: ContentEntry[] = [];
-      // Document Service pagination bypasses public REST limits and listing expiry filters.
-      // Expired events retain working detail URLs, so stay in the published URL index.
-      for (let start = 0; ; start += 100) {
-        const batch = await read.findMany({ status: 'published', fields, populate, sort: 'documentId:asc', start, limit: 100 } as never) as unknown as ContentEntry[];
-        rows.push(...batch);
-        if (batch.length < 100) break;
-      }
-      return { source, rows };
-    }));
-    const headings = new Map(entries.filter(({ source }) => !source.collection).map(({ source, rows }) => [source.path, rows[0] ? title(rows[0]) : '']));
+
+  async readSources() {
+    return await Promise.all(
+      SOURCES.map(async (source) => {
+        const schema = strapi.contentTypes[uid(source.type)];
+        const attrs = schema?.attributes ?? {};
+        const fields = SCALAR_CANDIDATES.filter((field) => field === 'updatedAt' || field in attrs);
+        const populate: Record<string, unknown> = {};
+        for (const p of POPULATE_CANDIDATES) {
+          if (p in attrs) populate[p] = true;
+        }
+        if ('operatingHoursSections' in attrs) {
+          populate.operatingHoursSections = { populate: ['rows'] };
+        }
+        const read = strapi.documents(uid(source.type));
+        if (!source.collection) {
+          const entry = await read.findFirst({ status: 'published', fields, populate } as never);
+          return { source, rows: entry ? [entry as unknown as ContentEntry] : [] };
+        }
+        const rows: ContentEntry[] = [];
+        // Document Service pagination bypasses public REST limits and listing expiry filters.
+        // Expired events retain working detail URLs, so stay in the published URL index.
+        for (let start = 0; ; start += 100) {
+          const batch = (await read.findMany({
+            status: 'published',
+            fields,
+            populate,
+            sort: 'documentId:asc',
+            start,
+            limit: 100,
+          } as never)) as unknown as ContentEntry[];
+          rows.push(...batch);
+          if (batch.length < 100) break;
+        }
+        return { source, rows };
+      }),
+    );
+  },
+
+  buildPagesFromEntries(
+    entries: Array<{ source: PageSource; rows: ContentEntry[] }>,
+    settings: CrawlerSettings,
+    origin: string,
+  ): DiscoveryPage[] {
+    const headings = new Map(
+      entries
+        .filter(({ source }) => !source.collection)
+        .map(({ source, rows }) => [source.path, rows[0] ? titleOf(rows[0]) : '']),
+    );
     const pages = new Map<string, DiscoveryPage>();
-    for (const { source, rows } of entries) for (const entry of rows) {
-      const label = title(entry);
-      if (!label || (source.collection && (!entry.slug || !/^[A-Za-z0-9_-]+$/.test(entry.slug)))) continue;
-      let path = source.collection ? source.path + entry.slug : source.path;
-      if (source.type === 'fitness-facility' && entry.slug?.startsWith('aquatics-')) path = `/fitness/aquatics/${entry.slug.slice('aquatics-'.length)}`;
-      const url = canonicalUrl(entry.seo?.canonicalURL, path, origin);
-      if (!url || excluded(url, settings)) continue;
-      if (!pages.has(url)) pages.set(url, { url, title: label, description: plainText(entry.seo?.metaDescription || entry.shortDescription || entry.description || entry.introBody || entry.hero?.subheading), modified: entry.updatedAt, group: headings.get(source.section) || headings.get('/home') || label });
+    for (const { source, rows } of entries) {
+      for (const entry of rows) {
+        const label = titleOf(entry);
+        if (!label || (source.collection && (!entry.slug || !/^[A-Za-z0-9_-]+$/.test(entry.slug)))) continue;
+        let path = source.collection ? source.path + entry.slug : source.path;
+        if (source.type === 'fitness-facility' && entry.slug?.startsWith('aquatics-')) {
+          path = `/fitness/aquatics/${entry.slug.slice('aquatics-'.length)}`;
+        }
+        const url = canonicalUrl(entry.seo?.canonicalURL, path, origin);
+        if (!url || excluded(url, settings)) continue;
+        if (!pages.has(url)) {
+          pages.set(url, {
+            url,
+            title: label,
+            description: descriptionOf(entry),
+            modified: entry.updatedAt,
+            group: headings.get(source.section) || headings.get('/home') || label,
+          });
+        }
+      }
     }
     return [...pages.values()];
   },
-  async generate(file: 'robots' | 'sitemap' | 'llms'): Promise<{ body: string; status: number; type: string }> {
+
+  async pages(settings: CrawlerSettings, origin: string): Promise<DiscoveryPage[]> {
+    const entries = await this.readSources();
+    return this.buildPagesFromEntries(entries, settings, origin);
+  },
+
+  async generate(file: 'robots' | 'sitemap' | 'llms' | 'llms-full'): Promise<{ body: string; status: number; type: string }> {
     const origin = siteOrigin(process.env.PUBLIC_SITE_URL);
-    const settings = await this.settings() ?? {};
+    const settings = (await this.settings()) ?? {};
     const allowed = process.env.SITE_INDEXING_ALLOWED === 'true' && settings.allowIndexing === true;
-    if (file === 'robots') return { body: robots(settings, origin, allowed), status: 200, type: 'text/plain; charset=utf-8' };
-    if (file === 'sitemap') return { body: sitemap(allowed && settings.sitemapEnabled !== false ? await this.pages(settings, origin) : []), status: 200, type: 'application/xml; charset=utf-8' };
-    if (!allowed || settings.llmsEnabled === false) return { body: 'Not found\n', status: 404, type: 'text/plain; charset=utf-8' };
-    const [pages, config] = await Promise.all([this.pages(settings, origin), strapi.documents(uid('site-config')).findFirst({ status: 'published', populate: ['defaultSeo'] } as never)]);
+
+    if (file === 'robots') {
+      return { body: robots(settings, origin, allowed), status: 200, type: 'text/plain; charset=utf-8' };
+    }
+    if (file === 'sitemap') {
+      return {
+        body: sitemap(allowed && settings.sitemapEnabled !== false ? await this.pages(settings, origin) : []),
+        status: 200,
+        type: 'application/xml; charset=utf-8',
+      };
+    }
+    if (!allowed || settings.llmsEnabled === false) {
+      return { body: 'Not found\n', status: 404, type: 'text/plain; charset=utf-8' };
+    }
+
+    const [entries, config] = await Promise.all([
+      this.readSources(),
+      strapi.documents(uid('site-config')).findFirst({ status: 'published', populate: ['defaultSeo'] } as never),
+    ]);
+    const pages = this.buildPagesFromEntries(entries, settings, origin);
     const site = config as unknown as { siteName?: string; defaultSeo?: { metaDescription?: string } } | null;
-    const siteName = settings.llmsTitle?.trim() || site?.siteName?.trim() || pages.find((page) => new URL(page.url).pathname === '/home')?.title;
-    if (!siteName) throw new Error('Publish a site name or llms title before enabling llms.txt');
-    return { body: llms(settings, pages, siteName, site?.defaultSeo?.metaDescription), status: 200, type: 'text/plain; charset=utf-8' };
+    const siteName = resolveSiteName(settings, site, pages);
+    const homeRow = entries.find((e) => e.source.type === 'home-page')?.rows[0];
+    const summary =
+      site?.defaultSeo?.metaDescription?.trim() ||
+      (homeRow ? descriptionOf(homeRow) : '') ||
+      DEFAULT_CLUB_SUMMARY;
+
+    if (file === 'llms') {
+      return {
+        body: llms(settings, pages, siteName, summary, origin),
+        status: 200,
+        type: 'text/plain; charset=utf-8',
+      };
+    }
+
+    // Build deep-context `/llms-full.txt` from published documents only.
+    const [footerDoc, faqItems] = await Promise.all([
+      strapi.documents(uid('footer')).findFirst({ status: 'published' } as never),
+      (async () => {
+        const list: Array<{
+          question?: string;
+          answer?: unknown;
+          category?: string;
+          faqCategory?: { name?: string; displayOrder?: number } | null;
+        }> = [];
+        for (let start = 0; ; start += 100) {
+          const batch = (await strapi.documents(uid('faq-item')).findMany({
+            status: 'published',
+            populate: ['faqCategory'],
+            sort: 'order:asc',
+            start,
+            limit: 100,
+          } as never)) as typeof list;
+          list.push(...batch);
+          if (batch.length < 100) break;
+        }
+        return list;
+      })(),
+    ]);
+
+    const footer = footerDoc as unknown as { address?: string; phone?: string; email?: string } | null;
+    const toVenueFact = (entry: ContentEntry, basePath: string): DiscoveryVenueFact | null => {
+      const name = titleOf(entry);
+      if (!name || !entry.slug || !/^[A-Za-z0-9_-]+$/.test(entry.slug)) return null;
+      const path =
+        basePath === '/fitness/' && entry.slug.startsWith('aquatics-')
+          ? `/fitness/aquatics/${entry.slug.slice('aquatics-'.length)}`
+          : `${basePath}${entry.slug}`;
+      const url = canonicalUrl(entry.seo?.canonicalURL, path, origin);
+      if (!url || excluded(url, settings)) return null;
+      return {
+        name,
+        url,
+        category: plainText(entry.cuisineType),
+        locationLevel: plainText(entry.locationContact?.locationLevel || entry.locationLevel),
+        dressCode: plainText(entry.dressCode),
+        phone: plainText(entry.locationContact?.phone || entry.phone),
+        email: plainText(entry.locationContact?.email || entry.email),
+        menuUrl: entry.menuUrl ? (localUrl(entry.menuUrl, origin) ?? undefined) : undefined,
+        description: descriptionOf(entry),
+        hours: formatHours(entry.operatingHoursSections),
+      };
+    };
+
+    const bySource = (type: string) => entries.find((e) => e.source.type === type)?.rows ?? [];
+    const dining = bySource('restaurant')
+      .map((r) => toVenueFact(r, '/dining/'))
+      .filter((v): v is DiscoveryVenueFact => Boolean(v));
+    const facilities = [
+      ...bySource('fitness-facility').map((r) => toVenueFact(r, '/fitness/')),
+      ...bySource('kids-experience').map((r) => toVenueFact(r, '/kids/')),
+      ...bySource('event-space').map((r) => toVenueFact(r, '/event-spaces/')),
+    ].filter((v): v is DiscoveryVenueFact => Boolean(v));
+
+    const todaySg = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
+    const upcomingEvents: DiscoveryEventFact[] = bySource('event')
+      .filter((ev) => Boolean(ev.slug && /^[A-Za-z0-9_-]+$/.test(ev.slug) && (!ev.date || ev.date >= todaySg)))
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+      .slice(0, 30)
+      .map((ev): DiscoveryEventFact | null => {
+        const url = canonicalUrl(ev.seo?.canonicalURL, `/whats-on/${ev.slug}`, origin);
+        if (!url || excluded(url, settings)) return null;
+        return {
+          title: titleOf(ev),
+          url,
+          date: plainText(ev.date),
+          time: plainText(ev.time),
+          location: plainText(ev.location),
+          description: descriptionOf(ev),
+        };
+      })
+      .filter((ev): ev is DiscoveryEventFact => Boolean(ev && ev.title));
+
+    const faqs: DiscoveryFaqFact[] = faqItems
+      .map((item) => ({
+        category: plainText(item.faqCategory?.name || item.category || 'General') || 'General',
+        order: item.faqCategory?.displayOrder ?? 999,
+        question: plainText(item.question),
+        answer: blocksToPlainText(item.answer),
+      }))
+      .filter((f) => f.question.length > 0 && f.answer.length > 0)
+      .sort((a, b) => a.order - b.order)
+      .map(({ category, question, answer }) => ({ category, question, answer }));
+
+    return {
+      body: llmsFull({
+        settings,
+        pages,
+        siteName,
+        description: summary,
+        origin,
+        contact: footer
+          ? {
+              address: plainText(footer.address),
+              phone: plainText(footer.phone),
+              email: plainText(footer.email),
+            }
+          : undefined,
+        dining,
+        facilities,
+        upcomingEvents,
+        faqs,
+      }),
+      status: 200,
+      type: 'text/plain; charset=utf-8',
+    };
   },
 }));

@@ -73,6 +73,7 @@ jobs:
           TEAMUP_CALENDAR_KEY: ${{ secrets.TEAMUP_CALENDAR_KEY }}
           ELEVENLABS_AGENT_ID: ${{ vars.ELEVENLABS_AGENT_ID }}
           PUBLIC_SITE_URL: ${{ github.ref_name == 'main' && 'https://amclub.org.sg' || github.ref_name == 'uat' && 'https://uat.amclub.org.sg' || 'https://dev.amclub.org.sg' }}
+          NEXT_HOME_ENABLED: ${{ vars.NEXT_HOME_ENABLED || 'true' }}
           # Microsoft Entra ID SSO for the Strapi admin (via strapi-plugin-sso).
           # All four are optional — if AZUREAD_OAUTH_CLIENT_ID is unset, the
           # plugin will simply not be reachable and password login still works.
