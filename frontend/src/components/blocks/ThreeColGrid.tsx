@@ -70,6 +70,8 @@ export function ThreeColGrid({
                   <img
                     src={item.image}
                     alt={item.imageAlt}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full aspect-[4/3] object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   {item.accentColor && (

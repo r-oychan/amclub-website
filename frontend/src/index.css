@@ -12,8 +12,8 @@
   --color-text-dark: #3F4452;
   --color-text-light: rgba(255, 255, 255, 0.77);
 
-  --font-heading: 'Noto Serif', serif;
-  --font-body: 'Lato', sans-serif;
+  --font-heading: var(--font-noto-serif, 'Noto Serif'), 'Noto Serif', serif;
+  --font-body: var(--font-lato, 'Lato'), 'Lato', sans-serif;
 
   --breakpoint-xl: 75rem;
   --breakpoint-2xl: 90rem;

@@ -1,6 +1,5 @@
 "use client";
 
-import { useUrlHash } from '../../frontend/src/hooks/use-url-hash';
 import type { AnchorHTMLAttributes } from 'react';
 import { useParams as useNextParams, usePathname, useSearchParams } from 'next/navigation';
 
@@ -22,8 +21,10 @@ export function Link({ to, reloadDocument: _reloadDocument, ...props }: LinkProp
 export function useLocation() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  const hash = useUrlHash();
-  return { pathname, search: query ? `?${query}` : '', hash };
+  // Callers that react to URL `#hash` changes subscribe directly via `useUrlHash()`.
+  // Keeping `useLocation()` decoupled prevents scroll-spy hash updates from
+  // re-rendering global chrome (`Header`, `Analytics`, `HashAnchorManager`).
+  return { pathname, search: query ? `?${query}` : '', hash: '' };
 }
 export function useNavigate() {
   return (href: string) => { window.location.assign(href); };

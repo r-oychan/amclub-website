@@ -135,7 +135,7 @@ export function OverlaySection({
           )}
         </div>
       )}
-      {logo && <img src={logo} alt="" className="h-12 mt-6" />}
+      {logo && <img src={logo} alt="" loading="lazy" decoding="async" className="h-12 mt-6" />}
     </>
   );
 
@@ -151,7 +151,7 @@ export function OverlaySection({
           loop
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover pointer-events-none"
         />
@@ -184,6 +184,8 @@ export function OverlaySection({
               <img
                 src={image}
                 alt={imageAlt}
+                loading="lazy"
+                decoding="async"
                 className="w-full aspect-[16/10] object-cover"
               />
             </div>
@@ -211,6 +213,8 @@ export function OverlaySection({
             <img
               src={image}
               alt={imageAlt}
+              loading="lazy"
+              decoding="async"
               className="w-full aspect-[16/10] object-cover"
             />
           </div>
@@ -240,6 +244,8 @@ export function OverlaySection({
           <img
             src={image}
             alt={imageAlt}
+            loading="lazy"
+            decoding="async"
             className="w-full aspect-[16/10] object-cover"
           />
         </div>
