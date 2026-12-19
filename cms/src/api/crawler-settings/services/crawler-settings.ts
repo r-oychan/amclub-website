@@ -12,12 +12,15 @@ import {
   robots,
   sitemap,
   siteOrigin,
+  slugifyAnchor,
 } from '../utils/discovery-format';
 import type {
   CrawlerSettings,
   DiscoveryEventFact,
   DiscoveryFaqFact,
+  DiscoveryOrderingSection,
   DiscoveryPage,
+  DiscoveryServiceLink,
   DiscoveryVenueFact,
 } from '../utils/discovery-format';
 
@@ -342,8 +345,16 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
     }
 
     // Build deep-context `/llms-full.txt` from published documents only.
-    const [footerDoc, faqItems] = await Promise.all([
+    const [footerDoc, diningPageDoc, faqItems] = await Promise.all([
       strapi.documents(uid('footer')).findFirst({ status: 'published' } as never),
+      strapi.documents(uid('dining-page')).findFirst({
+        status: 'published',
+        populate: {
+          seo: true,
+          clubFavorites: { populate: { cards: { populate: ['cta'] }, cta: true } },
+          essentials: { populate: ['ctas'] },
+        },
+      } as never),
       (async () => {
         const list: Array<{
           question?: string;
@@ -365,6 +376,82 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
         return list;
       })(),
     ]);
+
+    const resolveHttpUrl = (rawHref: string | undefined): string | undefined => {
+      const trimmed = rawHref?.trim();
+      if (!trimmed || !URL.canParse(trimmed, origin)) return undefined;
+      const u = new URL(trimmed, origin);
+      if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password) return undefined;
+      return u.href;
+    };
+
+    const toServiceLink = (link?: { label?: string; href?: string } | null): DiscoveryServiceLink | null => {
+      const label = plainText(link?.label);
+      const url = resolveHttpUrl(link?.href);
+      if (!label || !url) return null;
+      return { label, url };
+    };
+
+    interface DiningPageEntry {
+      seo?: { canonicalURL?: string };
+      clubFavorites?: {
+        heading?: string;
+        subheading?: string;
+        cards?: Array<{ heading?: string; description?: string; cta?: { label?: string; href?: string } }>;
+        cta?: { label?: string; href?: string };
+      };
+      essentials?: {
+        heading?: string;
+        description?: string;
+        ctas?: Array<{ label?: string; href?: string }>;
+      };
+    }
+
+    const diningPage = diningPageDoc as unknown as DiningPageEntry | null;
+    const diningUrl = canonicalUrl(diningPage?.seo?.canonicalURL, '/dining', origin);
+    const orderingSections: DiscoveryOrderingSection[] = [];
+    if (diningPage && diningUrl && !excluded(diningUrl, settings)) {
+      const cf = diningPage.clubFavorites;
+      if (cf) {
+        const cfHeading = plainText(cf.heading) || 'Club Favorites';
+        const cfAnchor = slugifyAnchor(cf.heading, 'club-favorites');
+        const cfItems: DiscoveryOrderingSection['items'] = (cf.cards ?? [])
+          .map((card): DiscoveryOrderingSection['items'][number] | null => {
+            const name = plainText(card.heading);
+            const description = plainText(card.description);
+            const link = toServiceLink(card.cta);
+            if (!name && !link) return null;
+            return { name, description, links: link ? [link] : [] };
+          })
+          .filter((item): item is DiscoveryOrderingSection['items'][number] => Boolean(item));
+        const sectionCta = toServiceLink(cf.cta);
+        if (sectionCta) cfItems.push({ links: [sectionCta] });
+        if (cfItems.length > 0) {
+          orderingSections.push({
+            heading: cfHeading,
+            url: cfAnchor ? `${diningUrl}#${cfAnchor}` : diningUrl,
+            description: plainText(cf.subheading),
+            items: cfItems,
+          });
+        }
+      }
+      const ess = diningPage.essentials;
+      if (ess) {
+        const essHeading = plainText(ess.heading) || 'Essentials';
+        const essAnchor = slugifyAnchor(ess.heading, 'essentials');
+        const essLinks = (ess.ctas ?? [])
+          .map((c) => toServiceLink(c))
+          .filter((l): l is DiscoveryServiceLink => Boolean(l));
+        if (essLinks.length > 0 || plainText(ess.description)) {
+          orderingSections.push({
+            heading: essHeading,
+            url: essAnchor ? `${diningUrl}#${essAnchor}` : diningUrl,
+            description: plainText(ess.description),
+            items: essLinks.map((l) => ({ links: [l] })),
+          });
+        }
+      }
+    }
 
     const footer = footerDoc as unknown as { address?: string; phone?: string; email?: string } | null;
     const toVenueFact = (entry: ContentEntry, basePath: string): DiscoveryVenueFact | null => {
@@ -424,7 +511,7 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
         category: plainText(item.faqCategory?.name || item.category || 'General') || 'General',
         order: item.faqCategory?.displayOrder ?? 999,
         question: plainText(item.question),
-        answer: blocksToPlainText(item.answer),
+        answer: blocksToPlainText(item.answer, origin),
       }))
       .filter((f) => f.question.length > 0 && f.answer.length > 0)
       .sort((a, b) => a.order - b.order)
@@ -445,6 +532,7 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
             }
           : undefined,
         dining,
+        orderingSections,
         facilities,
         upcomingEvents,
         faqs,
