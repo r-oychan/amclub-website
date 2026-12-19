@@ -134,6 +134,64 @@ test('public HTTP controllers serve robots, sitemap, llms, and llms-full, fallba
   const { strapi, rows, reads } = fixture();
   rows.set('api::home-page.home-page', [{ title: 'Home', aboutSection: { funFactIntro: '77 years of community.' } }]);
   rows.set('api::site-config.site-config', [{ siteName: null, defaultSeo: null }]);
+  rows.set('api::dining-page.dining-page', [
+    {
+      title: 'Dining & Retail',
+      clubFavorites: {
+        heading: 'Club Favorites, Straight to Your Door',
+        subheading: 'Delivery and takeaway services at your fingertips.',
+        cards: [
+          {
+            heading: 'TAC2Go!',
+            description: 'Savor your Club favorites in the comforts of your own home.',
+            cta: { label: 'Order Now', href: 'https://amclub.jotform.com/form/TAC2Go' },
+          },
+        ],
+      },
+      essentials: {
+        heading: 'Essentials',
+        description: 'Essentials2Go! makes shopping effortless.',
+        ctas: [
+          { label: 'Essentials2Go!', href: 'https://amclub.jotform.com/form/Essentials2Go' },
+          { label: 'Retail Store', href: '/dining/essentials' },
+        ],
+      },
+    },
+  ]);
+  rows.set('api::faq-item.faq-item', [
+    {
+      question: 'Who can join the Club?',
+      answer: [{ type: 'paragraph', children: [{ type: 'text', text: 'Membership is open to all nationalities.' }] }],
+      faqCategory: { name: 'Membership', displayOrder: 1 },
+    },
+    {
+      question: "Can I access the Club's Online Order Forms using TAC Connect?",
+      answer: [
+        {
+          type: 'list',
+          format: 'unordered',
+          children: [
+            {
+              type: 'list-item',
+              children: [
+                { type: 'text', text: 'TAC2Go! - ' },
+                { type: 'link', url: 'https://amclub.jotform.com/form/TAC2Go', children: [{ type: 'text', text: 'https://amclub.jotform.com/form/TAC2Go' }] },
+              ],
+            },
+            {
+              type: 'list-item',
+              children: [
+                { type: 'text', text: 'Essentials2Go! - ' },
+                { type: 'link', url: 'https://amclub.jotform.com/form/Essentials2Go', children: [{ type: 'text', text: 'https://amclub.jotform.com/form/Essentials2Go' }] },
+                { type: 'link', url: 'https://club.example/dining#club-favorites-straight-to-your-door', children: [{ type: 'text', text: '' }] },
+              ],
+            },
+          ],
+        },
+      ],
+      faqCategory: { name: 'Membership', displayOrder: 1 },
+    },
+  ]);
   rows.set('api::restaurant.restaurant', [
     {
       name: 'The 2nd Floor',
@@ -186,8 +244,14 @@ test('public HTTP controllers serve robots, sitemap, llms, and llms-full, fallba
     assert.match(fullText, /10 Claymore Hill/);
     assert.match(fullText, /The 2nd Floor/);
     assert.match(fullText, /11:30 AM - 10:00 PM/);
+    assert.match(fullText, /## Online Ordering & Delivery Services/);
+    assert.match(fullText, /\[Club Favorites, Straight to Your Door\]\(<https:\/\/club\.example\/dining#club-favorites-straight-to-your-door>\)/);
+    assert.match(fullText, /\*\*TAC2Go!\*\* — Savor your Club favorites in the comforts of your own home\. \(Order Now: https:\/\/amclub\.jotform\.com\/form\/TAC2Go\)/);
+    assert.match(fullText, /Retail Store: https:\/\/club\.example\/dining\/essentials/);
     assert.match(fullText, /Who can join the Club\?/);
     assert.match(fullText, /Membership is open to all nationalities\./);
+    assert.doesNotMatch(fullText, /Essentials2Gohttps:/);
+    assert.match(fullText, /https:\/\/amclub\.jotform\.com\/form\/Essentials2Go https:\/\/club\.example\/dining#club-favorites-straight-to-your-door/);
 
     process.env.SITE_INDEXING_ALLOWED = 'false';
     assert.equal(await (await fetch(`${base}/robots`)).text(), 'User-agent: *\nDisallow: /\n');

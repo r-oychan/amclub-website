@@ -39,6 +39,22 @@ export interface DiscoveryFaqFact {
   answer: string;
 }
 
+export interface DiscoveryServiceLink {
+  label: string;
+  url: string;
+}
+
+export interface DiscoveryOrderingSection {
+  heading: string;
+  url: string;
+  description?: string;
+  items: Array<{
+    name?: string;
+    description?: string;
+    links: DiscoveryServiceLink[];
+  }>;
+}
+
 export interface LlmsFullContext {
   settings: CrawlerSettings;
   pages: DiscoveryPage[];
@@ -47,6 +63,7 @@ export interface LlmsFullContext {
   origin?: string;
   contact?: { address?: string; phone?: string; email?: string };
   dining?: DiscoveryVenueFact[];
+  orderingSections?: DiscoveryOrderingSection[];
   facilities?: DiscoveryVenueFact[];
   upcomingEvents?: DiscoveryEventFact[];
   faqs?: DiscoveryFaqFact[];
@@ -98,6 +115,23 @@ export function excluded(url: string, settings: CrawlerSettings): boolean {
   return lines(settings.excludedPaths).some((rule) => rule.startsWith('/') && (rule.endsWith('/') ? path.startsWith(rule) : path === rule));
 }
 
+export function slugifyAnchor(input?: string | null, fallback?: string): string | undefined {
+  const raw = (input ?? '').trim() || (fallback ?? '').trim();
+  if (!raw) return undefined;
+
+  const slug = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’‘`]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  if (slug) return slug;
+  if (fallback && fallback !== input) return slugifyAnchor(fallback);
+  return undefined;
+}
+
 export function plainText(value?: string): string {
   return (value ?? '')
     .replace(/<[^>]*>/g, ' ')
@@ -108,21 +142,79 @@ export function plainText(value?: string): string {
     .trim();
 }
 
-export function blocksToPlainText(value: unknown): string {
+export function blocksToPlainText(value: unknown, origin?: string): string {
   if (!value) return '';
   if (typeof value === 'string') return plainText(value);
   if (!Array.isArray(value)) return '';
-  const chunks: string[] = [];
-  const visit = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return;
-    const rec = node as Record<string, unknown>;
-    if (typeof rec.text === 'string' && rec.text.trim()) chunks.push(rec.text.trim());
-    if (Array.isArray(rec.children)) {
-      for (const child of rec.children) visit(child);
+
+  const resolveLink = (href: unknown): string | undefined => {
+    if (typeof href !== 'string' || !href.trim()) return undefined;
+    const raw = href.trim();
+    if (!URL.canParse(raw, origin)) return undefined;
+    const url = new URL(raw, origin);
+    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) || url.username || url.password) {
+      return undefined;
     }
+    return url.href;
   };
-  for (const block of value) visit(block);
-  return plainText(chunks.join(' '));
+
+  const renderInline = (node: unknown): string => {
+    if (!node || typeof node !== 'object') return '';
+    const rec = node as Record<string, unknown>;
+    if (typeof rec.text === 'string') return rec.text;
+    const inner = joinInline(Array.isArray(rec.children) ? rec.children : []);
+    if (rec.type === 'link') {
+      const resolved = resolveLink(rec.url);
+      if (!resolved) return inner;
+      const label = plainText(inner);
+      if (!label || label === resolved) return resolved;
+      return `${label} (${resolved})`;
+    }
+    return inner;
+  };
+
+  const joinInline = (children: unknown[]): string => {
+    let out = '';
+    let prevWasLink = false;
+    for (const child of children) {
+      const part = renderInline(child);
+      if (!part) continue;
+      const rec = (child && typeof child === 'object' ? child : {}) as Record<string, unknown>;
+      const currIsLink = rec.type === 'link';
+      const partStartsAsUrl = /^(?:https?:|mailto:|tel:)/i.test(part);
+      if (
+        out.length > 0 &&
+        !/\s$/.test(out) &&
+        !/^\s/.test(part) &&
+        ((prevWasLink && (currIsLink || partStartsAsUrl)) ||
+          (currIsLink && partStartsAsUrl && /[A-Za-z0-9/_#-]$/.test(out)))
+      ) {
+        out += ' ';
+      }
+      out += part;
+      prevWasLink = currIsLink;
+    }
+    return out;
+  };
+
+  const blockParts: string[] = [];
+  for (const block of value) {
+    if (!block || typeof block !== 'object') continue;
+    const rec = block as Record<string, unknown>;
+    if (rec.type === 'list' && Array.isArray(rec.children)) {
+      const items = rec.children
+        .map((item) => {
+          const itemRec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+          return plainText(joinInline(Array.isArray(itemRec.children) ? itemRec.children : []));
+        })
+        .filter(Boolean);
+      if (items.length > 0) blockParts.push(items.join('; '));
+    } else {
+      const line = plainText(renderInline(rec));
+      if (line) blockParts.push(line);
+    }
+  }
+  return plainText(blockParts.join(' '));
 }
 
 export function truncateWords(value?: string, maxLength = 240): string {
@@ -134,7 +226,22 @@ export function truncateWords(value?: string, maxLength = 240): string {
   return `${cut.replace(/[,:;.\s-]+$/, '')}...`;
 }
 
-const markdown = (value: string) => plainText(value).replace(/[\\`*_{}\[\]<>]/g, '\\$&');
+const escapeMarkdownChars = (value: string) => value.replace(/[\\`*_{}\[\]<>]/g, '\\$&');
+const markdown = (value: string) => escapeMarkdownChars(plainText(value));
+const URL_TOKEN_RE = /(?:https?:\/\/|(?:mailto|tel):)[^\s<>()]*[^\s<>().,;:!?'"]/gi;
+const markdownWithUrls = (value: string): string => {
+  const clean = plainText(value);
+  let out = '';
+  let last = 0;
+  URL_TOKEN_RE.lastIndex = 0;
+  for (let m = URL_TOKEN_RE.exec(clean); m; m = URL_TOKEN_RE.exec(clean)) {
+    if (m.index > last) out += escapeMarkdownChars(clean.slice(last, m.index));
+    out += m[0];
+    last = m.index + m[0].length;
+  }
+  if (last < clean.length) out += escapeMarkdownChars(clean.slice(last));
+  return out;
+};
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const restricted = ['/admin', '/api/', '/content-manager/', '/content-type-builder/', '/strapi-plugin-sso/', '/*?*preview=*', '/*?*status=draft*'];
 
@@ -201,7 +308,7 @@ export function llms(
 }
 
 export function llmsFull(ctx: LlmsFullContext): string {
-  const { settings, pages, siteName, description, origin, contact, dining, facilities, upcomingEvents, faqs } = ctx;
+  const { settings, pages, siteName, description, origin, contact, dining, orderingSections, facilities, upcomingEvents, faqs } = ctx;
   const sections: string[] = [`# ${markdown(settings.llmsTitle?.trim() || siteName)}`];
   const summary = settings.llmsSummary?.trim() || description?.trim() || DEFAULT_CLUB_SUMMARY;
   sections.push(`> ${plainText(summary)}`);
@@ -235,6 +342,27 @@ export function llmsFull(ctx: LlmsFullContext): string {
     sections.push(`## Dining & Retail Venues\n\n${dining.map(formatVenue).join('\n\n')}`);
   }
 
+  if (orderingSections?.length) {
+    const renderedOrdering = orderingSections.map((sec) => {
+      const linesOut: string[] = [`### [${markdown(sec.heading)}](<${sec.url}>)`];
+      if (sec.description) linesOut.push(markdownWithUrls(truncateWords(sec.description, 420)));
+      for (const item of sec.items) {
+        const linkText = item.links
+          .map((l) => `${markdown(l.label)}: ${l.url}`)
+          .join(' | ');
+        if (item.name) {
+          const descPart = item.description ? ` — ${markdownWithUrls(truncateWords(item.description, 260))}` : '';
+          const linkPart = linkText ? ` (${linkText})` : '';
+          linesOut.push(`- **${markdown(item.name)}**${descPart}${linkPart}`);
+        } else if (linkText) {
+          linesOut.push(`- ${linkText}`);
+        }
+      }
+      return linesOut.join('\n');
+    });
+    sections.push(`## Online Ordering & Delivery Services\n\n${renderedOrdering.join('\n\n')}`);
+  }
+
   if (facilities?.length) {
     sections.push(`## Fitness, Wellness, Youth & Event Spaces\n\n${facilities.map(formatVenue).join('\n\n')}`);
   }
@@ -253,7 +381,7 @@ export function llmsFull(ctx: LlmsFullContext): string {
     const renderedGroups = faqGroups.map((cat) => {
       const qs = faqs
         .filter((f) => f.category === cat)
-        .map((f) => `- **${markdown(f.question)}**\n  ${markdown(truncateWords(f.answer, 500))}`)
+        .map((f) => `- **${markdown(f.question)}**\n  ${markdownWithUrls(truncateWords(f.answer, 1200))}`)
         .join('\n');
       return `### ${markdown(cat)}\n\n${qs}`;
     });
