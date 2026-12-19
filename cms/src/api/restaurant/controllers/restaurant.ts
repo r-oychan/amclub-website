@@ -21,13 +21,25 @@ const POPULATE = {
   seo: { populate: { metaImage: true } },
 };
 
+// Lightweight populate for the `/dining` listing grid — avoids joining all 14
+// detail dynamic-zone block tables across every restaurant when no detail slug
+// filter is present.
+const LIST_POPULATE = {
+  image: true,
+  logo: true,
+  ctas: true,
+  seo: true,
+};
+
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
   async find(ctx) {
     const q = (ctx.query ?? {}) as Record<string, unknown>;
+    const filters = q.filters as Record<string, unknown> | undefined;
+    const isDetailLookup = Boolean(filters && ('slug' in filters || 'documentId' in filters)) || q.full === 'true';
     const entries = await strapi.documents('api::restaurant.restaurant').findMany({
-      filters: q.filters as Record<string, unknown> | undefined,
+      filters,
       sort: q.sort as never,
-      populate: POPULATE,
+      populate: isDetailLookup ? POPULATE : LIST_POPULATE,
       status: 'published',
     });
     return { data: entries, meta: {} };

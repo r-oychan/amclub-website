@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { OPEN_CHATBOT_EVENT } from '../../lib/chatbot-events';
 import { useNavigate } from 'react-router';
 import { ConversationProvider, useConversation } from '@elevenlabs/react';
@@ -131,7 +131,7 @@ function ArrowOutIcon() {
   );
 }
 
-function AgentMessage({ text, onOpen }: { text: string; onOpen: (href: string) => void }) {
+const AgentMessage = memo(function AgentMessage({ text, onOpen }: { text: string; onOpen: (href: string) => void }) {
   const sources: ChatSource[] = [];
   const refNumber = (href: string, label?: string): number => {
     let idx = sources.findIndex((s) => s.href === href);
@@ -222,7 +222,7 @@ function AgentMessage({ text, onOpen }: { text: string; onOpen: (href: string) =
       )}
     </>
   );
-}
+});
 
 // ── Waiting indicator + typewriter reveal ─────────────────────────────
 // The ElevenLabs SDK delivers each agent reply as one complete message, so
@@ -267,7 +267,7 @@ function revealOffsets(text: string): number[] {
 const PREFERS_REDUCED_MOTION =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function AnimatedAgentMessage({
+const AnimatedAgentMessage = memo(function AnimatedAgentMessage({
   text,
   onOpen,
   onGrow,
@@ -294,7 +294,91 @@ function AnimatedAgentMessage({
 
   const visible = done ? text : text.slice(0, step > 0 ? offsets[step - 1] : 0);
   return <AgentMessage text={visible} onOpen={onOpen} />;
-}
+});
+
+const MessageItem = memo(function MessageItem({
+  message,
+  accent,
+  onOpen,
+  onGrow,
+}: {
+  message: Message;
+  accent: string;
+  onOpen: (href: string) => void;
+  onGrow: () => void;
+}) {
+  if (message.role === 'divider') {
+    return (
+      <div className="flex items-center gap-3 py-3" role="separator" aria-label="Previous conversation ended">
+        <span className="flex-1 h-px bg-neutral-200" />
+        <span className="text-[11px] uppercase tracking-wide text-neutral-400">{message.text}</span>
+        <span className="flex-1 h-px bg-neutral-200" />
+      </div>
+    );
+  }
+  return (
+    <div
+      style={message.role === 'user' ? { backgroundColor: accent } : undefined}
+      className={`max-w-[85%] px-3 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
+        message.role === 'user'
+          ? 'ml-auto text-white rounded-br-sm'
+          : 'mr-auto bg-white text-neutral-800 border border-neutral-200 rounded-bl-sm'
+      }`}
+    >
+      {message.role === 'user'
+        ? linkifyMessage(message.text, true)
+        : <AnimatedAgentMessage text={message.text} onOpen={onOpen} onGrow={onGrow} />}
+    </div>
+  );
+});
+
+const ChatInputBar = memo(function ChatInputBar({
+  isVoice,
+  onSend,
+  onEnd,
+}: {
+  isVoice: boolean;
+  onSend: (text: string) => void;
+  onEnd: () => void;
+}) {
+  const [input, setInput] = useState('');
+
+  const submit = () => {
+    const text = input.trim();
+    if (!text) return;
+    setInput('');
+    onSend(text);
+  };
+
+  return (
+    <>
+      <div className="flex gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="Type a message…"
+          className="flex-1 min-w-0 text-base md:text-sm px-3 py-2 border border-neutral-300 rounded-full focus:outline-none focus:border-primary"
+        />
+        <button
+          onClick={submit}
+          disabled={!input.trim()}
+          className="px-4 py-2 text-sm font-bold rounded-full bg-primary text-white disabled:opacity-40 cursor-pointer"
+        >
+          Send
+        </button>
+      </div>
+      <button onClick={onEnd} className="w-full text-xs text-neutral-500 hover:text-accent cursor-pointer">
+        End {isVoice ? 'voice chat' : 'chat'}
+      </button>
+    </>
+  );
+});
 
 function ChatbotPanel({
   cfg,
@@ -365,37 +449,53 @@ function ChatbotPanel({
     };
   }, [open]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('text');
   const [awaitingReply, setAwaitingReply] = useState(false);
   const messageIdRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRafRef = useRef<number>(0);
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    navigateRef.current = navigate;
+    onCloseRef.current = onClose;
+  });
 
-  const scrollToBottom = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  };
+  const scrollToBottom = useCallback(() => {
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+    };
+  }, []);
 
   // Citation chips: internal pages open BEHIND the chat panel (SPA navigation
   // keeps the widget mounted and open); external links open a new tab. On
   // mobile the panel covers the page, so minimize it after navigating — the
   // session stays alive and the bubble reopens the conversation.
-  const openSource = (href: string) => {
+  const openSource = useCallback((href: string) => {
     if (href.startsWith('mailto:')) {
       window.location.href = href;
       return;
     }
     const internal = toInternalPath(href);
     if (internal) {
-      navigate(internal);
-      if (window.matchMedia('(max-width: 767px)').matches) onClose();
+      navigateRef.current(internal);
+      if (window.matchMedia('(max-width: 767px)').matches) onCloseRef.current();
     } else {
       window.open(href, '_blank', 'noopener,noreferrer');
     }
-  };
+  }, []);
 
   const conversation = useConversation({
     textOnly: mode === 'text',
@@ -424,7 +524,7 @@ function ChatbotPanel({
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, awaitingReply]);
+  }, [messages, awaitingReply, scrollToBottom]);
 
   // Cleanup ref so the unmount effect doesn't tear down sessions on every re-render.
   const conversationRef = useRef(conversation);
@@ -458,9 +558,9 @@ function ChatbotPanel({
     }, 0);
   };
 
-  const handleEnd = async () => {
+  const handleEnd = useCallback(async () => {
     try {
-      await conversation.endSession();
+      await conversationRef.current.endSession();
       setAwaitingReply(false);
       // Divider so the next session reads as a fresh conversation.
       setMessages((prev) => {
@@ -471,17 +571,15 @@ function ChatbotPanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  };
+  }, []);
 
-  const handleSend = async () => {
-    const text = input.trim();
-    if (!text || !isConnected) return;
-    conversation.sendUserMessage(text);
+  const handleSendText = useCallback((text: string) => {
+    if (!text || conversationRef.current.status !== 'connected') return;
+    conversationRef.current.sendUserMessage(text);
     messageIdRef.current += 1;
     setMessages((prev) => [...prev, { role: 'user', text, id: messageIdRef.current }]);
-    setInput('');
     setAwaitingReply(true);
-  };
+  }, []);
 
   const handleToggleMute = () => {
     conversation.setMuted(!conversation.isMuted);
@@ -539,29 +637,15 @@ function ChatbotPanel({
                 : 'Tap "Start chat" to begin.'}
           </p>
         )}
-        {messages.map((m) =>
-          m.role === 'divider' ? (
-            <div key={m.id} className="flex items-center gap-3 py-3" role="separator" aria-label="Previous conversation ended">
-              <span className="flex-1 h-px bg-neutral-200" />
-              <span className="text-[11px] uppercase tracking-wide text-neutral-400">{m.text}</span>
-              <span className="flex-1 h-px bg-neutral-200" />
-            </div>
-          ) : (
-            <div
-              key={m.id}
-              style={m.role === 'user' ? { backgroundColor: accent } : undefined}
-              className={`max-w-[85%] px-3 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
-                m.role === 'user'
-                  ? 'ml-auto text-white rounded-br-sm'
-                  : 'mr-auto bg-white text-neutral-800 border border-neutral-200 rounded-bl-sm'
-              }`}
-            >
-              {m.role === 'user'
-                ? linkifyMessage(m.text, true)
-                : <AnimatedAgentMessage text={m.text} onOpen={openSource} onGrow={scrollToBottom} />}
-            </div>
-          ),
-        )}
+        {messages.map((m) => (
+          <MessageItem
+            key={m.id}
+            message={m}
+            accent={accent}
+            onOpen={openSource}
+            onGrow={scrollToBottom}
+          />
+        ))}
         {awaitingReply && (
           <div className="max-w-[85%] px-3 py-2 rounded-2xl mr-auto bg-white border border-neutral-200 rounded-bl-sm">
             <TypingDots />
@@ -572,32 +656,7 @@ function ChatbotPanel({
 
       <div className="border-t border-neutral-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3 space-y-2 bg-white">
         {isConnected ? (
-          <>
-            <div className="flex gap-2">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="Type a message…"
-                className="flex-1 min-w-0 text-base md:text-sm px-3 py-2 border border-neutral-300 rounded-full focus:outline-none focus:border-primary"
-              />
-              <button
-                onClick={handleSend}
-                disabled={!input.trim()}
-                className="px-4 py-2 text-sm font-bold rounded-full bg-primary text-white disabled:opacity-40 cursor-pointer"
-              >
-                Send
-              </button>
-            </div>
-            <button onClick={handleEnd} className="w-full text-xs text-neutral-500 hover:text-accent cursor-pointer">
-              End {isVoice ? 'voice chat' : 'chat'}
-            </button>
-          </>
+          <ChatInputBar isVoice={isVoice} onSend={handleSendText} onEnd={handleEnd} />
         ) : cfg.voiceVisible ? (
           <div className="flex gap-2">
             <button
@@ -810,8 +869,10 @@ export function ChatbotWidget() {
         positionClasses={positionClasses}
         hidden={open}
         onOpen={() => {
-          setEverOpened(true);
           setOpen(true);
+          startTransition(() => {
+            setEverOpened(true);
+          });
         }}
       />
     </ConversationProvider>

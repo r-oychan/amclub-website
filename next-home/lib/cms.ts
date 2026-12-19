@@ -6,7 +6,12 @@ import type { StrapiHeader } from '../../frontend/src/hooks/useHeaderData';
 import type { StrapiFooter } from '../../frontend/src/hooks/useFooterData';
 import type { PageSeo } from '../../frontend/src/lib/seo';
 
-export interface SiteConfig extends Partial<import("../../frontend/src/hooks/useSiteCopy").SiteCopy> { siteName?: string | null; defaultSeo?: PageSeo | null }
+export interface SiteConfig extends Partial<import("../../frontend/src/hooks/useSiteCopy").SiteCopy> {
+  siteName?: string | null;
+  googleTagId?: string | null;
+  googleAnalyticsId?: string | null;
+  defaultSeo?: PageSeo | null;
+}
 
 export class CmsHttpError extends Error {
   constructor(public readonly status: number, endpoint: string) { super(`CMS ${endpoint} returned ${status}`); }
@@ -26,21 +31,23 @@ export async function fetchPublished<T>(endpoint: string, params?: Record<string
   return result.data;
 }
 
-export const getHomeData = cache(async (token?: string, requestedStatus?: string) => {
-  const preview = resolvePreview(token, requestedStatus);
-  const read = <T,>(endpoint: string, params?: Record<string, string>) => fetchPublished<T>(endpoint, params, preview);
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
-  const eventParams = { 'sort[0]': 'date:asc', 'populate[image]': 'true', 'populate[category]': 'true', 'filters[date][$gte]': today, 'pagination[limit]': '9' };
-  const [home, curated, header, footer, config] = await Promise.all([
-    read<StrapiHomePage>('/home-page'),
-    read<StrapiEvent[]>('/events', { ...eventParams, 'filters[featuredOnHomepage][$eq]': 'true' }),
-    read<StrapiHeader>('/header', { 'populate[logo]': 'true', 'populate[navItems][populate][columns][populate]': '*', 'populate[ctaButton]': '*' }),
-    read<StrapiFooter>('/footer', { 'populate[logo]': 'true', 'populate[columns][populate][links]': '*', 'populate[socials]': '*', 'populate[legalLinks]': '*' }),
-    read<SiteConfig>('/site-config'),
+interface SiteDataSnapshot {
+  header: StrapiHeader;
+  footer: StrapiFooter;
+  config: SiteConfig;
+}
+
+const SITE_DATA_TTL_MS = 15_000;
+let cachedPublicSiteData: { value: SiteDataSnapshot; expiresAt: number; refreshing?: Promise<SiteDataSnapshot> } | null = null;
+
+async function fetchSiteDataUncached(preview?: ReturnType<typeof resolvePreview>): Promise<SiteDataSnapshot> {
+  const [header, footer, config] = await Promise.all([
+    fetchPublished<StrapiHeader>('/header', { 'populate[logo]': 'true', 'populate[navItems][populate][columns][populate]': '*', 'populate[ctaButton]': '*' }, preview),
+    fetchPublished<StrapiFooter>('/footer', { 'populate[logo]': 'true', 'populate[columns][populate][links]': '*', 'populate[socials]': '*', 'populate[legalLinks]': '*' }, preview),
+    fetchPublished<SiteConfig>('/site-config', undefined, preview),
   ]);
-  const events = curated.length ? curated : await read<StrapiEvent[]>('/events', eventParams);
-  return { home, events, header, footer, config };
-});
+  return { header, footer, config };
+}
 
 export function resolvePreview(token?: string, requestedStatus?: string) {
   const expected = process.env.PREVIEW_TOKEN;
@@ -50,14 +57,46 @@ export function resolvePreview(token?: string, requestedStatus?: string) {
   return preview;
 }
 
-export const getSiteData = cache(async (token?: string, status?: string) => {
+export const getSiteData = cache(async (token?: string, status?: string): Promise<SiteDataSnapshot> => {
   const preview = resolvePreview(token, status);
-  const [header, footer, config] = await Promise.all([
-    fetchPublished<StrapiHeader>('/header', { 'populate[logo]': 'true', 'populate[navItems][populate][columns][populate]': '*', 'populate[ctaButton]': '*' }, preview),
-    fetchPublished<StrapiFooter>('/footer', { 'populate[logo]': 'true', 'populate[columns][populate][links]': '*', 'populate[socials]': '*', 'populate[legalLinks]': '*' }, preview),
-    fetchPublished<SiteConfig>('/site-config', undefined, preview),
+  if (preview) return fetchSiteDataUncached(preview);
+
+  const now = Date.now();
+  if (cachedPublicSiteData && now < cachedPublicSiteData.expiresAt) {
+    return cachedPublicSiteData.value;
+  }
+  if (cachedPublicSiteData) {
+    if (!cachedPublicSiteData.refreshing) {
+      cachedPublicSiteData.refreshing = fetchSiteDataUncached()
+        .then((fresh) => {
+          cachedPublicSiteData = { value: fresh, expiresAt: Date.now() + SITE_DATA_TTL_MS };
+          return fresh;
+        })
+        .catch(() => {
+          if (cachedPublicSiteData) cachedPublicSiteData.refreshing = undefined;
+          return cachedPublicSiteData!.value;
+        });
+    }
+    return cachedPublicSiteData.value;
+  }
+  const fresh = await fetchSiteDataUncached();
+  cachedPublicSiteData = { value: fresh, expiresAt: Date.now() + SITE_DATA_TTL_MS };
+  return fresh;
+});
+
+export const getHomeData = cache(async (token?: string, requestedStatus?: string) => {
+  const preview = resolvePreview(token, requestedStatus);
+  const read = <T,>(endpoint: string, params?: Record<string, string>) => fetchPublished<T>(endpoint, params, preview);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }).format(new Date());
+  const eventParams = { 'sort[0]': 'date:asc', 'populate[image]': 'true', 'populate[category]': 'true', 'filters[date][$gte]': today, 'pagination[limit]': '9' };
+  const [home, curated, fallbackEvents, site] = await Promise.all([
+    read<StrapiHomePage>('/home-page'),
+    read<StrapiEvent[]>('/events', { ...eventParams, 'filters[featuredOnHomepage][$eq]': 'true' }),
+    read<StrapiEvent[]>('/events', eventParams),
+    getSiteData(token, requestedStatus),
   ]);
-  return { header, footer, config };
+  const events = curated.length ? curated : fallbackEvents;
+  return { home, events, header: site.header, footer: site.footer, config: site.config };
 });
 
 /** Detail routes may be absent; transport/server errors must still reach the error boundary. */
