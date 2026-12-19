@@ -1,4 +1,5 @@
 import { createSlugger, slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import type { FeatureItem, CtaButton } from '../../lib/types';
 import { SectionHeader } from '../shared/SectionHeader';
 import { Button } from '../shared/Button';
@@ -32,11 +33,12 @@ export function FeatureGrid({
 }) {
   const aside = asideImage ? (
     <img
-      src={asideImage}
+      {...responsiveImageProps(asideImage, 'panel')}
       alt=""
       className="w-full max-w-[420px] mx-auto md:mx-0 object-contain"
       style={{ mixBlendMode: 'multiply', backgroundColor: 'transparent' }}
       loading="lazy"
+      decoding="async"
     />
   ) : null;
 
@@ -162,13 +164,18 @@ export function FeatureGrid({
                         <img
                           src={item.icon}
                           alt=""
+                          width={70}
+                          height={70}
                           className="h-[70px] w-[70px] object-contain mb-7"
                           loading="lazy"
+                          decoding="async"
                         />
                       ) : item.image ? (
                         <img
-                          src={item.image}
+                          {...responsiveImageProps(item.image, 'card')}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="w-full aspect-[344/217] object-cover block mb-6"
                         />
                       ) : null}

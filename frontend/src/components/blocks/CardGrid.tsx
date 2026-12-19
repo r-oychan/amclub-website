@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router';
 import { createSlugger } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import type { CardItem, CtaButton } from '../../lib/types';
 import { SectionHeader } from '../shared/SectionHeader';
 import { Button } from '../shared/Button';
@@ -285,7 +286,7 @@ function EventCard({ item, anchorId }: { item: CardItem; anchorId?: string }) {
       {item.image && (
         <div className="relative mb-10">
           <img
-            src={item.image}
+            {...responsiveImageProps(item.image, 'card')}
             alt={item.title ?? ''}
             loading="lazy"
             decoding="async"
@@ -328,7 +329,7 @@ function DefaultCard({ item, variant, anchorId }: { item: CardItem; variant: str
     <div id={anchorId} className="rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-shadow flex flex-col">
       {item.image && (
         <div className="h-52 overflow-hidden">
-          <img src={item.image} alt={item.name ?? item.title ?? ''} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+          <img {...responsiveImageProps(item.image, 'card')} alt={item.name ?? item.title ?? ''} loading="lazy" decoding="async" className="w-full h-full object-cover" />
         </div>
       )}
       <div className="p-6 flex flex-col flex-1">

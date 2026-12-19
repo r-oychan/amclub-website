@@ -1,10 +1,11 @@
+import { responsiveImageProps } from '../../lib/image';
 import { Link } from '../shared/site-link';
 import { useFooterData, type FooterData } from '../../hooks/useFooterData';
 import type { FooterColumnData, FooterLink } from '../../hooks/useFooterData';
 
 // Shared text styles — Framer uses one Lato uppercase scale for almost all footer text
 const LINK_CLASSES =
-  'font-body text-[13.6px] font-normal uppercase tracking-[0.04em] leading-[1.1] text-white hover:text-secondary transition-colors';
+  'inline-block py-1 font-body text-[13.6px] font-normal uppercase tracking-[0.04em] leading-[1.1] text-white hover:text-secondary transition-colors';
 const HEADING_CLASSES =
   'font-body text-[13.6px] font-normal uppercase tracking-[0.04em] leading-[1.1] text-secondary mb-5';
 const META_CLASSES =
@@ -25,8 +26,10 @@ export function Footer({ initialData }: { initialData?: FooterData } = {}) {
   return (
     <footer className="relative bg-primary text-white overflow-hidden">
       <img
-        src={footer.logoUrl}
+        {...responsiveImageProps(footer.logoUrl, 'logo')}
         alt=""
+        loading="lazy"
+        decoding="async"
         aria-hidden="true"
         className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] max-w-none opacity-[0.04]"
       />
@@ -34,7 +37,13 @@ export function Footer({ initialData }: { initialData?: FooterData } = {}) {
       <div className="relative mx-auto w-full max-w-[1280px] px-6 sm:px-10 lg:px-[60px] pt-16 pb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr] gap-10 lg:gap-12">
           <div>
-            <img src={footer.logoUrl} alt="The American Club Singapore" className="h-20 w-auto mb-6 brightness-0 invert" />
+            <img
+              {...responsiveImageProps(footer.logoUrl, 'logo')}
+              alt="The American Club Singapore"
+              loading="lazy"
+              decoding="async"
+              className="h-20 w-auto mb-6 brightness-0 invert"
+            />
             <address className={`not-italic ${META_CLASSES} space-y-1`}>
               <p>{footer.address}</p>
               <p>
@@ -57,7 +66,7 @@ export function Footer({ initialData }: { initialData?: FooterData } = {}) {
                     aria-label={platform.charAt(0).toUpperCase() + platform.slice(1)}
                     target={href.startsWith('http') ? '_blank' : undefined}
                     rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    className="text-secondary hover:text-white transition-colors"
+                    className="p-1.5 -m-1.5 text-secondary hover:text-white transition-colors"
                   >
                     <Icon />
                   </a>
@@ -101,7 +110,7 @@ function FooterColumn({ column }: { column: FooterColumnData }) {
   return (
     <div>
       <h3 className={HEADING_CLASSES} style={{ fontFamily: 'var(--font-body)' }}>{column.heading}</h3>
-      <ul className="space-y-4">
+      <ul className="space-y-2.5">
         {column.links.map((link: FooterLink) => (
           <li key={link.label}>
             {link.isExternal ? (

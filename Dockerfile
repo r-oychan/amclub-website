@@ -58,7 +58,7 @@ FROM node:24-alpine
 
 # gettext provides `envsubst`, used at startup to template the storage
 # account name into the nginx config (see entrypoint.sh).
-RUN apk add --no-cache nginx wget gettext
+RUN apk add --no-cache nginx wget gettext libc6-compat
 
 # Nginx directories
 RUN mkdir -p /run/nginx /data

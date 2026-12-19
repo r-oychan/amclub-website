@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import type { TestimonialItem, CtaButton } from '../../lib/types';
 import { ArrowLink } from '../shared/ArrowLink';
 import { SectionLabel } from '../shared/SectionLabel';
@@ -17,9 +18,34 @@ export function TestimonialSlider({
   cta?: CtaButton;
   dark?: boolean;
 }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
+  // Defer mounting <video autoPlay> streams until the Moments section approaches
+  // the viewport so 3–4 MB of below-the-fold MP4 videos never download during LCP.
+  const [videosReady, setVideosReady] = useState(false);
+
+  useEffect(() => {
+    if (videosReady) return;
+    const el = sectionRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const id = window.setTimeout(() => setVideosReady(true), 0);
+      return () => window.clearTimeout(id);
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVideosReady(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '300px 0px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [videosReady]);
 
   const updateScrollState = () => {
     const el = trackRef.current;
@@ -52,6 +78,7 @@ export function TestimonialSlider({
 
   return (
     <section
+      ref={sectionRef}
       id={sectionId}
       data-spy-anchor={sectionId ? 'true' : undefined}
       className={`py-16 md:py-24 ${dark ? 'bg-primary text-white' : 'bg-bg'}`}
@@ -95,7 +122,7 @@ export function TestimonialSlider({
             }}
           >
             {items.map((item, i) => (
-              <MomentCard key={i} item={item} />
+              <MomentCard key={i} item={item} videosReady={videosReady} />
             ))}
           </div>
 
@@ -140,21 +167,27 @@ export function TestimonialSlider({
   );
 }
 
-function MomentCard({ item }: { item: TestimonialItem }) {
+function MomentCard({ item, videosReady }: { item: TestimonialItem; videosReady: boolean }) {
   const Wrapper: React.ElementType = item.href ? 'a' : 'div';
   const wrapperProps = item.href
-    ? { href: item.href, target: '_blank', rel: 'noopener noreferrer' }
+    ? {
+        href: item.href,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        'aria-label': item.quote ? `${item.name}: ${item.quote}` : item.name,
+      }
     : {};
+  const posterProps = item.image ? responsiveImageProps(item.image, 'portrait') : undefined;
   return (
     <Wrapper
       data-moment-card
       {...wrapperProps}
       className="group relative flex-shrink-0 w-[280px] md:w-[320px] aspect-[320/520] rounded-3xl overflow-hidden snap-start shadow-xl bg-primary-dark"
     >
-      {item.video ? (
+      {item.video && videosReady ? (
         <video
           src={item.video}
-          poster={item.image}
+          poster={posterProps?.src}
           autoPlay
           loop
           muted
@@ -163,10 +196,12 @@ function MomentCard({ item }: { item: TestimonialItem }) {
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover"
         />
-      ) : item.image ? (
+      ) : posterProps?.src ? (
         <img
-          src={item.image}
+          {...posterProps}
           alt=""
+          loading="lazy"
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : null}

@@ -219,7 +219,37 @@ function formatHours(sections?: OperatingSection[]): string[] {
   return out;
 }
 
-export default factories.createCoreService('api::crawler-settings.crawler-settings', ({ strapi }: { strapi: Core.Strapi }) => ({
+type DiscoveryFile = 'robots' | 'sitemap' | 'llms' | 'llms-full';
+type DiscoveryResponse = { body: string; status: number; type: string };
+type SourceRows = Array<{ source: PageSource; rows: ContentEntry[] }>;
+
+const DISCOVERY_FRESH_MS = 60_000;
+const DISCOVERY_STALE_MS = 3_600_000;
+
+export default factories.createCoreService('api::crawler-settings.crawler-settings', ({ strapi }: { strapi: Core.Strapi }) => {
+  const responseCache = new Map<
+    string,
+    { value: DiscoveryResponse; freshUntil: number; staleUntil: number; inflight?: Promise<DiscoveryResponse> }
+  >();
+  let sourcesCache: { value?: SourceRows; freshUntil: number; inflight?: Promise<SourceRows> } = { freshUntil: 0 };
+
+  const readSourcesCached = async (load: () => Promise<SourceRows>): Promise<SourceRows> => {
+    const now = Date.now();
+    if (sourcesCache.value && now < sourcesCache.freshUntil) return sourcesCache.value;
+    if (sourcesCache.inflight) return sourcesCache.inflight;
+    const p = load()
+      .then((rows) => {
+        sourcesCache = { value: rows, freshUntil: Date.now() + DISCOVERY_FRESH_MS };
+        return rows;
+      })
+      .finally(() => {
+        if (sourcesCache.inflight === p) sourcesCache.inflight = undefined;
+      });
+    sourcesCache.inflight = p;
+    return p;
+  };
+
+  return {
   async settings(): Promise<CrawlerSettings | null> {
     return await strapi.documents(uid('crawler-settings')).findFirst({ status: 'published', populate: ['robotsRules'] } as never) as unknown as CrawlerSettings | null;
   },
@@ -304,7 +334,7 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
     return this.buildPagesFromEntries(entries, settings, origin);
   },
 
-  async generate(file: 'robots' | 'sitemap' | 'llms' | 'llms-full'): Promise<{ body: string; status: number; type: string }> {
+  async generate(file: DiscoveryFile): Promise<DiscoveryResponse> {
     const origin = siteOrigin(process.env.PUBLIC_SITE_URL);
     const settings = (await this.settings()) ?? {};
     const allowed = process.env.SITE_INDEXING_ALLOWED === 'true' && settings.allowIndexing === true;
@@ -312,38 +342,90 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
     if (file === 'robots') {
       return { body: robots(settings, origin, allowed), status: 200, type: 'text/plain; charset=utf-8' };
     }
-    if (file === 'sitemap') {
-      return {
-        body: sitemap(allowed && settings.sitemapEnabled !== false ? await this.pages(settings, origin) : []),
-        status: 200,
-        type: 'application/xml; charset=utf-8',
-      };
+    if (file === 'sitemap' && (!allowed || settings.sitemapEnabled === false)) {
+      return { body: sitemap([]), status: 200, type: 'application/xml; charset=utf-8' };
     }
-    if (!allowed || settings.llmsEnabled === false) {
+    if ((file === 'llms' || file === 'llms-full') && (!allowed || settings.llmsEnabled === false)) {
       return { body: 'Not found\n', status: 404, type: 'text/plain; charset=utf-8' };
     }
 
-    const [entries, config] = await Promise.all([
-      this.readSources(),
-      strapi.documents(uid('site-config')).findFirst({ status: 'published', populate: ['defaultSeo'] } as never),
-    ]);
-    const pages = this.buildPagesFromEntries(entries, settings, origin);
-    const site = config as unknown as { siteName?: string; defaultSeo?: { metaDescription?: string } } | null;
-    const siteName = resolveSiteName(settings, site, pages);
-    const homeRow = entries.find((e) => e.source.type === 'home-page')?.rows[0];
-    const summary =
-      site?.defaultSeo?.metaDescription?.trim() ||
-      (homeRow ? descriptionOf(homeRow) : '') ||
-      DEFAULT_CLUB_SUMMARY;
+    const cacheKey = `${file}|${origin}|${JSON.stringify(settings)}`;
+    const now = Date.now();
+    const cached = responseCache.get(cacheKey);
 
-    if (file === 'llms') {
-      return {
-        body: llms(settings, pages, siteName, summary, origin),
-        status: 200,
-        type: 'text/plain; charset=utf-8',
-      };
+    const compute = async (): Promise<DiscoveryResponse> => {
+      const entries = await readSourcesCached(() => this.readSources());
+      const pages = this.buildPagesFromEntries(entries, settings, origin);
+      if (file === 'sitemap') {
+        return {
+          body: sitemap(pages),
+          status: 200,
+          type: 'application/xml; charset=utf-8',
+        };
+      }
+      const config = await strapi
+        .documents(uid('site-config'))
+        .findFirst({ status: 'published', populate: ['defaultSeo'] } as never);
+      const site = config as unknown as { siteName?: string; defaultSeo?: { metaDescription?: string } } | null;
+      const siteName = resolveSiteName(settings, site, pages);
+      const homeRow = entries.find((e) => e.source.type === 'home-page')?.rows[0];
+      const summary =
+        site?.defaultSeo?.metaDescription?.trim() ||
+        (homeRow ? descriptionOf(homeRow) : '') ||
+        DEFAULT_CLUB_SUMMARY;
+
+      if (file === 'llms') {
+        return {
+          body: llms(settings, pages, siteName, summary, origin),
+          status: 200,
+          type: 'text/plain; charset=utf-8',
+        };
+      }
+
+      return await this.buildLlmsFullResponse(entries, pages, settings, siteName, summary, origin);
+    };
+
+    const refresh = (): Promise<DiscoveryResponse> => {
+      const existing = responseCache.get(cacheKey);
+      if (existing?.inflight) return existing.inflight;
+      const p = compute()
+        .then((value) => {
+          const ts = Date.now();
+          responseCache.set(cacheKey, {
+            value,
+            freshUntil: ts + DISCOVERY_FRESH_MS,
+            staleUntil: ts + DISCOVERY_STALE_MS,
+          });
+          return value;
+        })
+        .finally(() => {
+          const cur = responseCache.get(cacheKey);
+          if (cur?.inflight === p) cur.inflight = undefined;
+        });
+      if (existing) {
+        existing.inflight = p;
+      }
+      return p;
+    };
+
+    if (cached && now < cached.freshUntil) {
+      return cached.value;
     }
+    if (cached && now < cached.staleUntil) {
+      void refresh().catch(() => {});
+      return cached.value;
+    }
+    return await refresh();
+  },
 
+  async buildLlmsFullResponse(
+    entries: SourceRows,
+    pages: DiscoveryPage[],
+    settings: CrawlerSettings,
+    siteName: string,
+    summary: string,
+    origin: string,
+  ): Promise<DiscoveryResponse> {
     // Build deep-context `/llms-full.txt` from published documents only.
     const [footerDoc, diningPageDoc, faqItems] = await Promise.all([
       strapi.documents(uid('footer')).findFirst({ status: 'published' } as never),
@@ -541,4 +623,5 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
       type: 'text/plain; charset=utf-8',
     };
   },
-}));
+  };
+});

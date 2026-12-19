@@ -2,6 +2,7 @@ import type { ReactNode, CSSProperties } from 'react';
 import { ArrowLink, BorderedArrowLink } from '../shared/ArrowLink';
 import type { CtaIconName } from '../shared/CtaIcon';
 import { slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
 
 export interface OverlaySectionProps {
@@ -135,7 +136,7 @@ export function OverlaySection({
           )}
         </div>
       )}
-      {logo && <img src={logo} alt="" loading="lazy" decoding="async" className="h-12 mt-6" />}
+      {logo && <img {...responsiveImageProps(logo, 'logo')} alt="" loading="lazy" decoding="async" className="h-12 w-auto mt-6" />}
     </>
   );
 
@@ -182,7 +183,7 @@ export function OverlaySection({
               }`}
             >
               <img
-                src={image}
+                {...responsiveImageProps(image, 'panel')}
                 alt={imageAlt}
                 loading="lazy"
                 decoding="async"
@@ -211,7 +212,7 @@ export function OverlaySection({
         <div ref={enterRef} className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className={`${mobileBleed} ${imgOffset} ${imgFadeClass}`}>
             <img
-              src={image}
+              {...responsiveImageProps(image, 'panel')}
               alt={imageAlt}
               loading="lazy"
               decoding="async"
@@ -242,7 +243,7 @@ export function OverlaySection({
           className={`order-1 md:order-none ${mobileBleed} ${imgOffset} md:-mt-40 lg:-mt-48 ${imgFadeClass}`}
         >
           <img
-            src={image}
+            {...responsiveImageProps(image, 'panel')}
             alt={imageAlt}
             loading="lazy"
             decoding="async"

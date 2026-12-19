@@ -1,4 +1,5 @@
 import { slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import { ArrowLink } from '../shared/ArrowLink';
 import type { CtaIconName } from '../shared/CtaIcon';
 
@@ -73,7 +74,7 @@ export function RestaurantCard({
       <div className="relative">
         <div className="overflow-hidden h-[220px] md:h-[375px]">
           <img
-            src={image}
+            {...responsiveImageProps(image, 'panel')}
             alt={name}
             loading="lazy"
             decoding="async"
@@ -82,7 +83,7 @@ export function RestaurantCard({
         </div>
         {logo && (
           <img
-            src={logo}
+            {...responsiveImageProps(logo, 'logo')}
             alt={`${name} logo`}
             loading="lazy"
             decoding="async"
@@ -104,6 +105,10 @@ export function RestaurantCard({
           <img
             src={`/uploads/icons/cuisine-${cuisineIconSlug}.svg`}
             alt=""
+            width={26}
+            height={26}
+            loading="lazy"
+            decoding="async"
             className="w-[26px] h-[26px] opacity-70"
           />
         )}
@@ -118,6 +123,10 @@ export function RestaurantCard({
           <img
             src="/icons/smart-casual.png"
             alt=""
+            width={26}
+            height={26}
+            loading="lazy"
+            decoding="async"
             className="w-[26px] h-[26px] object-contain"
           />
           <span className="text-[13.6px] font-normal uppercase tracking-[0.04em] leading-[1.1] text-[#3F4452]">

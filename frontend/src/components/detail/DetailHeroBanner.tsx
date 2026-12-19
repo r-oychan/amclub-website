@@ -1,3 +1,5 @@
+import { responsiveImageProps } from '../../lib/image';
+
 const HERO_BG = '/branding/detail-hero-fallback.jpg';
 
 export function DetailHeroBanner({
@@ -8,10 +10,9 @@ export function DetailHeroBanner({
   return (
     <div className="relative h-[280px] overflow-hidden">
       <img
-        src={imageUrl}
+        {...responsiveImageProps(imageUrl, 'hero')}
         alt=""
         fetchPriority="high"
-        loading="eager"
         decoding="async"
         className="absolute w-full h-[600px] -top-[310px] object-cover"
         style={{ filter: 'blur(3px)' }}
