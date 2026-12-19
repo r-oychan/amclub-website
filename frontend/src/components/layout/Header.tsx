@@ -1,25 +1,27 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router';
+import { responsiveImageProps } from '../../lib/image';
 import { Link } from '../shared/site-link';
 import { useHeaderData, type HeaderData } from '../../hooks/useHeaderData';
 import type { NavItemConfig, NavChild } from '../../hooks/useHeaderData';
 
-function NavLink({ href, isExternal, className, style, onClick, children }: {
+function NavLink({ href, isExternal, className, style, onClick, ariaLabel, children }: {
   href: string;
   isExternal?: boolean;
   className?: string;
   style?: React.CSSProperties;
   onClick?: () => void;
+  ariaLabel?: string;
   children: React.ReactNode;
 }) {
   if (isExternal) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style} onClick={onClick}>
+      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} className={className} style={style} onClick={onClick}>
         {children}
       </a>
     );
   }
-  return <Link to={href} className={className} style={style} onClick={onClick}>{children}</Link>;
+  return <Link to={href} aria-label={ariaLabel} className={className} style={style} onClick={onClick}>{children}</Link>;
 }
 
 export function Header({ initialData }: { initialData?: HeaderData } = {}) {
@@ -131,6 +133,8 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
 
         {hasDropdown && (
           <div
+            aria-hidden={!isOpen || undefined}
+            inert={!isOpen || undefined}
             className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-50 transition-all duration-200 ease-in-out`}
             style={{
               opacity: isOpen ? 1 : 0,
@@ -149,10 +153,14 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
                 {item.columns!.map((col, ci) =>
                   col.image ? (
                     <div key={ci} className="flex-shrink-0 w-48 h-full">
-                      <NavLink href={col.imageLink ?? '#'} onClick={() => setActiveDropdown(null)}>
+                      <NavLink
+                        href={col.imageLink ?? item.href}
+                        ariaLabel={`Explore ${item.label}`}
+                        onClick={() => setActiveDropdown(null)}
+                      >
                         {dropdownMediaReady || isOpen ? (
                           <img
-                            src={col.image}
+                            {...responsiveImageProps(col.image, 'collage')}
                             alt=""
                             loading="lazy"
                             decoding="async"
@@ -262,8 +270,9 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
                 style={{ height: scrolled ? '33px' : '87px' }}
               >
                 <img
-                  src={logoUrl}
+                  {...responsiveImageProps(logoUrl, 'logo')}
                   alt="The American Club Singapore"
+                  decoding="async"
                   style={{ width: '180px', height: '87px' }}
                 />
               </Link>
@@ -313,8 +322,9 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
                 style={{ height: scrolled ? '33px' : '87px' }}
               >
                 <img
-                  src={logoUrl}
+                  {...responsiveImageProps(logoUrl, 'logo')}
                   alt="The American Club Singapore"
+                  decoding="async"
                   style={{ width: '180px', height: '87px' }}
                 />
               </Link>
@@ -329,15 +339,18 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
           <div className="xl:hidden flex items-center justify-between px-6 h-[64px]">
             <Link to="/home" className="flex-shrink-0">
               <img
-                src={logoUrl}
+                {...responsiveImageProps(logoUrl, 'logo')}
                 alt="The American Club Singapore"
+                decoding="async"
                 className="h-9 w-auto"
               />
             </Link>
             <button
+              type="button"
               className="p-2 text-white"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle menu"
+              aria-expanded={mobileOpen}
             >
               <HamburgerIcon />
             </button>
@@ -347,6 +360,8 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
 
       {/* Mobile/Tablet full-screen overlay (< 1200px) */}
       <div
+        aria-hidden={!mobileOpen || undefined}
+        inert={!mobileOpen || undefined}
         className={`fixed inset-0 z-[60] xl:hidden transition-opacity duration-300 ${
           mobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
@@ -361,8 +376,10 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
           <div className="relative flex items-center justify-center px-5 pt-6 pb-4">
             <Link to="/home" onClick={() => setMobileOpen(false)} className="flex-shrink-0">
               <img
-                src={logoUrl}
+                {...responsiveImageProps(logoUrl, 'logo')}
                 alt="The American Club Singapore"
+                loading="lazy"
+                decoding="async"
                 className="h-20 w-auto"
               />
             </Link>

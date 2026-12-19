@@ -1,4 +1,5 @@
 import { createSlugger, slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import { ArrowLink } from '../shared/ArrowLink';
 
 export interface ThreeColItem {
@@ -68,7 +69,7 @@ export function ThreeColGrid({
               >
                 <div className="relative overflow-hidden">
                   <img
-                    src={item.image}
+                    {...responsiveImageProps(item.image, 'card')}
                     alt={item.imageAlt}
                     loading="lazy"
                     decoding="async"

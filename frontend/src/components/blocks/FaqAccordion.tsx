@@ -119,6 +119,8 @@ export function FaqAccordion({
                         = full content (rows 1fr). Inner div hides overflow so
                         the height animation is smooth. */}
                     <div
+                      aria-hidden={!isOpen || undefined}
+                      inert={!isOpen || undefined}
                       className={`grid transition-[grid-template-rows] duration-300 ease-out ${
                         isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                       }`}

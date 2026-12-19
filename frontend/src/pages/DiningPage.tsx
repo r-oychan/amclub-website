@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { createSlugger, slugifyAnchor } from '../lib/anchor';
+import { responsiveImageProps } from '../lib/image';
 import { Hero } from '../components/blocks/Hero';
 import { CtaBanner } from '../components/blocks/CtaBanner';
 import { OverlaySection } from '../components/blocks/OverlaySection';
@@ -227,7 +228,7 @@ export default function DiningPage({ initialData }: { initialData?: DiningInitia
                       to={item.cta.href}
                       className="group relative rounded-xl overflow-hidden aspect-[16/10]"
                     >
-                      <img src={item.image} alt={item.name} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <img {...responsiveImageProps(item.image, 'panel')} alt={item.name} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 py-8">
                         <h3 className="font-heading text-2xl md:text-[32px] font-light italic text-white leading-[1.1] mb-3">{item.name}</h3>

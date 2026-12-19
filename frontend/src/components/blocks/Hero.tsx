@@ -1,4 +1,5 @@
 import type { HeroContent } from '../../lib/types';
+import { responsiveImageProps } from '../../lib/image';
 import { Button } from '../shared/Button';
 import { HeroCarousel } from './HeroCarousel';
 
@@ -38,10 +39,9 @@ export function Hero({ heading, subheading, cta, backgroundImage, slides, varian
     >
       {bg && (
         <img
-          src={bg}
+          {...responsiveImageProps(bg, 'hero')}
           alt=""
           fetchPriority="high"
-          loading="eager"
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
         />
