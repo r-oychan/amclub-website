@@ -26,16 +26,72 @@ export interface RenderInput {
   publicUrl?: string;
 }
 
+export function slugifyAnchor(input?: string | null, fallback?: string): string | undefined {
+  const raw = (input ?? '').trim() || (fallback ?? '').trim();
+  if (!raw) return undefined;
+
+  const slug = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’‘`]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  if (slug) return slug;
+  if (fallback && fallback !== input) return slugifyAnchor(fallback);
+  return undefined;
+}
+
 export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInput): string {
   const schema = strapi.contentTypes[uid] as SchemaLike | undefined;
   if (!schema) throw new Error(`Unknown content type: ${uid}`);
 
-  const title = (entry.title ?? entry.name ?? schema.info?.displayName ?? uid) as string;
+  const rawTitle = (entry.title ?? entry.name ?? entry.question ?? entry.heading ?? schema.info?.displayName ?? uid) as string;
+  const title = String(rawTitle).trim() || uid;
   // Source lines carry the page title as a markdown link so the agent (and
   // the chat widget's citation chips) can show "The 2nd Floor" instead of a
   // raw URL. Strip brackets from the title so it can't break the link syntax.
-  const sourceLabel = String(title).replace(/[[\]]/g, '').trim();
+  const sourceLabel = title.replace(/[[\]]/g, '').trim();
   const sourceLine = publicUrl ? `Source: [${sourceLabel}](${publicUrl})` : null;
+  const anchorCounts = new Map<string, number>();
+  const nextAnchor = (headingText?: string | null): string | undefined => {
+    const base = slugifyAnchor(headingText);
+    if (!base) return undefined;
+    const next = (anchorCounts.get(base) ?? 0) + 1;
+    anchorCounts.set(base, next);
+    return next === 1 ? base : `${base}-${next}`;
+  };
+  const sectionSource = (
+    componentName?: string,
+    item?: Record<string, unknown>,
+    attrName?: string,
+  ): string | null => {
+    if (!publicUrl) return null;
+    if (publicUrl.includes('#') || attrName === 'hero' || componentName === 'blocks.hero') {
+      return sourceLine;
+    }
+    const rawHeading =
+      typeof item?.heading === 'string'
+        ? item.heading
+        : typeof item?.title === 'string'
+          ? item.title
+          : undefined;
+    const anchor = nextAnchor(rawHeading);
+    if (!anchor) return sourceLine;
+    const cleanHeading = (rawHeading ?? '').replace(/[[\]]/g, '').trim();
+    const label =
+      cleanHeading && cleanHeading.toLowerCase() !== sourceLabel.toLowerCase()
+        ? `${sourceLabel} — ${cleanHeading}`
+        : sourceLabel;
+    return `Source: [${label}](${publicUrl}#${anchor})`;
+  };
+  const appendSection = (headingTitle: string, body: string, cite: string | null) => {
+    lines.push(`## ${headingTitle}`, body);
+    if (cite) lines.push('', cite);
+    lines.push('');
+  };
+
   const lines: string[] = [`# ${title}`, ''];
   if (sourceLine) {
     lines.push(`> ${sourceLine}`);
@@ -77,7 +133,7 @@ export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInp
     summaryRows.push(`- **${humanise(name)}:** ${rendered}`);
   }
   if (summaryRows.length > 0) {
-    lines.push('## Summary', ...summaryRows, '');
+    appendSection('Summary', summaryRows.join('\n'), sourceLine);
   }
 
   for (const [name, attr] of Object.entries(schema.attributes)) {
@@ -89,16 +145,23 @@ export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInp
       if (attr.repeatable && Array.isArray(value)) {
         const blocks: string[] = [];
         for (const item of value as Array<Record<string, unknown>>) {
-          const md = renderBlock(attr.component, item);
+          const md = renderBlock(attr.component, item, publicUrl);
           if (md) blocks.push(md);
         }
         if (blocks.length > 0) {
-          lines.push(`## ${humanise(name)}`, blocks.join('\n\n'), '');
+          appendSection(humanise(name), blocks.join('\n\n'), sourceLine);
         }
       } else {
-        const md = renderBlock(attr.component, value as Record<string, unknown>);
+        const item = value as Record<string, unknown>;
+        const md = renderBlock(attr.component, item, publicUrl);
         // htmlBody IS the article body on the page — title the section "Body".
-        if (md) lines.push(`## ${name === 'htmlBody' ? 'Body' : humanise(name)}`, md, '');
+        if (md) {
+          appendSection(
+            name === 'htmlBody' ? 'Body' : humanise(name),
+            md,
+            sectionSource(attr.component, item, name),
+          );
+        }
       }
       continue;
     }
@@ -107,9 +170,13 @@ export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInp
       for (const item of value as Array<Record<string, unknown>>) {
         const componentName = item.__component as string | undefined;
         if (!componentName) continue;
-        const md = renderBlock(componentName, item);
+        const md = renderBlock(componentName, item, publicUrl);
         if (!md) continue;
-        lines.push(`## ${humaniseComponent(componentName)}`, md, '');
+        appendSection(
+          humaniseComponent(componentName),
+          md,
+          sectionSource(componentName, item),
+        );
       }
       continue;
     }
@@ -121,9 +188,10 @@ export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInp
       (attr.type === 'string' || attr.type === 'text' || attr.type === 'richtext') &&
       typeof value === 'string' &&
       value.trim().length > 30 &&
-      !SUMMARY_SCALAR_FIELDS.has(name)
+      !SUMMARY_SCALAR_FIELDS.has(name) &&
+      value.trim() !== title
     ) {
-      lines.push(`## ${humanise(name)}`, value, '');
+      appendSection(humanise(name), value, sourceLine);
     }
 
     if (attr.type === 'blocks' && Array.isArray(value)) {
@@ -134,44 +202,86 @@ export function renderEntryMarkdown({ strapi, uid, entry, publicUrl }: RenderInp
       if (name === 'body' && typeof htmlBody?.html === 'string' && htmlBody.html.trim()) continue;
       const flattened = flattenRichBlocks(value, publicUrl);
       if (flattened.trim()) {
-        lines.push(`## ${humanise(name)}`, flattened, '');
+        appendSection(humanise(name), flattened, sourceLine);
       }
     }
   }
 
-  let md = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  // RAG retrieves CHUNKS, so a Source line only at the top of the doc never
-  // reaches the model for content further down — and the agent then can't
-  // cite the page. Repeat the Source line at the end of every section (and
-  // the doc) so any retrieved chunk carries a citable URL.
-  if (sourceLine) {
-    md = md.replace(/\n(## )/g, `\n\n${sourceLine}\n\n$1`) + `\n\n${sourceLine}`;
-  }
-  return md;
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 interface RichNode {
   type?: string;
+  format?: string;
+  level?: number;
   text?: string;
   url?: string;
   children?: RichNode[];
 }
 
 function flattenRichBlocks(nodes: RichNode[], publicUrl?: string): string {
-  const render = (node: RichNode): string => {
-    if (typeof node.text === 'string') return node.text;
-    const text = (node.children ?? []).map(render).join(node.type === 'list' ? ' ' : '');
-    if (node.type !== 'link') return text;
-
+  const renderLink = (node: RichNode, innerText: string): string => {
     const href = node.url?.trim();
-    if (!href || !URL.canParse(href, publicUrl)) return text;
+    if (!href || !URL.canParse(href, publicUrl)) return innerText;
     const url = new URL(href, publicUrl);
-    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) return text;
-    const label = text.trim();
+    if (!['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol)) return innerText;
+    const label = innerText.trim();
     if (!label || label === url.href) return url.href;
     return `[${label.replace(/[[\]\\]/g, '\\$&')}](${url.href})`;
   };
-  return nodes.map(render).join(' ').replace(/\s+/g, ' ').trim();
+
+  const renderInline = (node: RichNode): string => {
+    if (typeof node.text === 'string') return node.text;
+    const inner = joinInline(node.children ?? []);
+    if (node.type === 'link') return renderLink(node, inner);
+    return inner;
+  };
+
+  const joinInline = (children: RichNode[]): string => {
+    let out = '';
+    let prevWasLink = false;
+    for (const child of children) {
+      const part = renderInline(child);
+      if (!part) continue;
+      const currIsLink = child.type === 'link';
+      const partStartsAsUrl = /^(?:https?:|mailto:|tel:)/i.test(part);
+      if (
+        out.length > 0 &&
+        !/\s$/.test(out) &&
+        !/^\s/.test(part) &&
+        ((prevWasLink && (currIsLink || partStartsAsUrl)) ||
+          (currIsLink && partStartsAsUrl && /[A-Za-z0-9/_#-]$/.test(out)))
+      ) {
+        out += ' ';
+      }
+      out += part;
+      prevWasLink = currIsLink;
+    }
+    return out;
+  };
+
+  const renderBlockNode = (node: RichNode): string => {
+    if (typeof node.text === 'string') return node.text.replace(/[ \t]+/g, ' ').trim();
+    if (node.type === 'list') {
+      const ordered = node.format === 'ordered';
+      return (node.children ?? [])
+        .map((item, idx) => {
+          const line = joinInline(item.children ?? []).replace(/\s+/g, ' ').trim();
+          if (!line) return '';
+          return ordered ? `${idx + 1}. ${line}` : `- ${line}`;
+        })
+        .filter(Boolean)
+        .join('\n');
+    }
+    if (node.type === 'heading') {
+      const lvl = Math.min(Math.max(Number(node.level) || 3, 2), 6);
+      const line = joinInline(node.children ?? []).replace(/\s+/g, ' ').trim();
+      return line ? `${'#'.repeat(lvl)} ${line}` : '';
+    }
+    return joinInline(node.children ?? []).replace(/\s+/g, ' ').trim();
+  };
+
+  return nodes.map(renderBlockNode).filter(Boolean).join('\n\n').trim();
 }
 
 function humanise(camel: string): string {
