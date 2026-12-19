@@ -5,9 +5,21 @@ import { ArrowLink } from '../shared/ArrowLink';
 // - thin pink hairline border on all 4 sides
 // - fork & knife icon badge centered on the top edge, bridging the border
 // - 3-flyer fan on the right (one base + two rotated overlays)
-export function PromoCell() {
+export function PromoCell({
+  anchorId = 'dining-promotions',
+  anchorAlias,
+}: {
+  anchorId?: string;
+  anchorAlias?: string;
+} = {}) {
+  const resolvedId = anchorAlias ? undefined : anchorId;
   return (
-    <div className="relative bg-white border border-accent px-8 md:px-12 pt-12 pb-10 md:pb-12">
+    <div
+      id={resolvedId}
+      data-anchor-id={anchorAlias}
+      data-spy-anchor={resolvedId || anchorAlias ? 'true' : undefined}
+      className="relative bg-white border border-accent px-8 md:px-12 pt-12 pb-10 md:pb-12"
+    >
       {/* Fork & knife icon badge — sits on the top border, white square cuts the line */}
       <div className="absolute -top-[21px] left-1/2 -translate-x-1/2 z-10 bg-white px-[5px] py-[5px]">
         <img
@@ -20,7 +32,10 @@ export function PromoCell() {
       <div className="flex flex-col md:flex-row md:items-center gap-8 md:gap-6">
         {/* Text content */}
         <div className="flex-1 min-w-0">
-          <h3 className="font-heading text-[28.8px] font-normal italic text-accent leading-[1.1] tracking-[-0.02em] mb-3">
+          <h3
+            data-anchor-heading={resolvedId || anchorAlias ? '' : undefined}
+            className="font-heading text-[28.8px] font-normal italic text-accent leading-[1.1] tracking-[-0.02em] mb-3"
+          >
             Discover What&rsquo;s Cooking @ The Club
           </h3>
           <p className="text-[17.6px] font-light leading-[1.4] text-primary mb-5">

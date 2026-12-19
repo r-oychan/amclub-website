@@ -1,5 +1,6 @@
-import { useParams, useLocation, Link } from 'react-router';
+import { useParams, Link } from 'react-router';
 import { useEffect, useState, type ReactNode } from 'react';
+import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI } from '../lib/api';
 import { isHardLink } from '../lib/links';
 import { Markdown } from '../components/shared/Markdown';
@@ -89,7 +90,6 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
   const [loading, setLoading] = useState(!initialVenue);
   const [bioModal, setBioModal] = useState<{ image: string; name: string } | null>(null);
   usePageSeo(venue ? (venue.seo ?? { metaTitle: venue.name }) : null, !initialVenue);
-  const location = useLocation();
 
   // Close bio modal on Esc; lock background scroll while open.
   useEffect(() => {
@@ -105,18 +105,6 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
   }, [bioModal]);
 
   const config = section ? SECTION_MAP[section] : undefined;
-
-  // React Router doesn't auto-scroll to a URL hash on navigation. After the
-  // venue's sections render, look up the target id and bring it into view.
-  // Runs whenever the hash or the venue payload changes.
-  useEffect(() => {
-    if (!location.hash || !venue) return;
-    const id = location.hash.slice(1);
-    const target = document.getElementById(id);
-    if (target) {
-      requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
-  }, [location.hash, venue]);
 
   useEffect(() => {
     if (initialVenue || !config || !lookupSlug || !section) return;
@@ -200,6 +188,8 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
     .filter((l) => l.url)
     .map((l) => ({ label: l.label, href: l.url!, isExternal: true }));
   const heroCtas: CtaLink[] = [...storeCtas, ...(venue.ctas ?? []).slice(0, 5)];
+  const slug = createSlugger();
+  const titleId = slug(venue.name, 'overview');
 
   return (
     <>
@@ -256,6 +246,8 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
             <div className="flex flex-col" style={{ gap: '32px' }}>
               {/* Title — Noto Serif 38.4px / 300 / italic */}
               <h1
+                id={titleId}
+                data-anchor-heading={titleId ? '' : undefined}
                 className="font-heading text-primary"
                 style={{
                   fontSize: '38.4px',
@@ -419,7 +411,12 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
 
               {/* ── Extra Sections (Reservation, etc.) ── */}
               {venue.extraSections?.map((extra, i) => (
-                <DetailSection key={i} icon={extra.icon ?? resolveIcon(extra.title)} title={extra.title}>
+                <DetailSection
+                  key={i}
+                  icon={extra.icon ?? resolveIcon(extra.title)}
+                  title={extra.title}
+                  anchorId={slug(extra.title)}
+                >
                   <div className="flex flex-col" style={{ gap: '16px' }}>
                     {extra.content && <Markdown>{extra.content}</Markdown>}
                     {extra.bullets && extra.bullets.length > 0 && (
@@ -601,72 +598,78 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       </section>
 
       {/* ── 4-col Tier Cards (Eagles Rewards) ── */}
-      {venue.tierCards && venue.tierCards.cards.length > 0 && (
-        <section className="bg-bg pb-[120px]">
-          <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '48px' }}>
-            {(venue.tierCards.heading || venue.tierCards.subheading) && (
-              <div className="text-center flex flex-col" style={{ gap: '16px' }}>
-                {venue.tierCards.heading && (
-                  <h2
-                    className="font-heading text-primary"
-                    style={{
-                      fontSize: '38.4px',
-                      fontWeight: 300,
-                      fontStyle: 'italic',
-                      letterSpacing: '-1.152px',
-                      lineHeight: '42.24px',
-                    }}
-                  >
-                    {venue.tierCards.heading}
-                  </h2>
-                )}
-                {venue.tierCards.subheading && (
-                  <p
-                    className="text-text-dark/70 max-w-3xl mx-auto"
-                    style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
-                  >
-                    {venue.tierCards.subheading}
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-              {venue.tierCards.cards.map((card, i) => (
-                <div key={`${card.name}-${i}`} className="flex flex-col" style={{ gap: '24px' }}>
-                  {/* Card image: CMS photo when set, else the original radial
-                      gradient + diagonal stripe tile (same box either way) */}
-                  {card.image ? (
-                    <img
-                      src={imgSrc(card.image)}
-                      alt={card.name}
-                      className="w-full mx-auto rounded-2xl object-cover"
-                      style={{ aspectRatio: '252 / 238', maxWidth: '252px' }}
-                    />
-                  ) : (
-                    <div
-                      aria-hidden
-                      className="w-full mx-auto rounded-2xl"
+      {venue.tierCards && venue.tierCards.cards.length > 0 && (() => {
+        const tierSectionId = slug(venue.tierCards.heading, 'membership-tiers');
+        return (
+          <section id={tierSectionId} data-spy-anchor={tierSectionId ? 'true' : undefined} className="bg-bg pb-[120px]">
+            <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '48px' }}>
+              {(venue.tierCards.heading || venue.tierCards.subheading) && (
+                <div className="text-center flex flex-col" style={{ gap: '16px' }}>
+                  {venue.tierCards.heading && (
+                    <h2
+                      data-anchor-heading={tierSectionId ? '' : undefined}
+                      className="font-heading text-primary"
                       style={{
-                        aspectRatio: '252 / 238',
-                        maxWidth: '252px',
-                        backgroundImage: `${STRIPE_PATTERN_SVG}, radial-gradient(119% 122% at -32% -2.8%, ${card.gradientFrom ?? '#1F3157'} 0%, ${card.gradientTo ?? '#14213D'} 100%)`,
-                        backgroundSize: '126px, auto',
-                        backgroundRepeat: 'repeat, no-repeat',
+                        fontSize: '38.4px',
+                        fontWeight: 300,
+                        fontStyle: 'italic',
+                        letterSpacing: '-1.152px',
+                        lineHeight: '42.24px',
                       }}
-                    />
+                    >
+                      {venue.tierCards.heading}
+                    </h2>
                   )}
-                  <h3
-                    className="font-heading text-primary"
-                    style={{
-                      fontSize: '26.56px',
-                      fontWeight: 300,
-                      fontStyle: 'italic',
-                      letterSpacing: '-0.797px',
-                      lineHeight: '32px',
-                    }}
-                  >
-                    {card.name}
-                  </h3>
+                  {venue.tierCards.subheading && (
+                    <p
+                      className="text-text-dark/70 max-w-3xl mx-auto"
+                      style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
+                    >
+                      {venue.tierCards.subheading}
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                {venue.tierCards.cards.map((card, i) => {
+                  const tierCardId = slug(card.name);
+                  return (
+                    <div key={`${card.name}-${i}`} id={tierCardId} className="flex flex-col" style={{ gap: '24px' }}>
+                      {/* Card image: CMS photo when set, else the original radial
+                          gradient + diagonal stripe tile (same box either way) */}
+                      {card.image ? (
+                        <img
+                          src={imgSrc(card.image)}
+                          alt={card.name}
+                          className="w-full mx-auto rounded-2xl object-cover"
+                          style={{ aspectRatio: '252 / 238', maxWidth: '252px' }}
+                        />
+                      ) : (
+                        <div
+                          aria-hidden
+                          className="w-full mx-auto rounded-2xl"
+                          style={{
+                            aspectRatio: '252 / 238',
+                            maxWidth: '252px',
+                            backgroundImage: `${STRIPE_PATTERN_SVG}, radial-gradient(119% 122% at -32% -2.8%, ${card.gradientFrom ?? '#1F3157'} 0%, ${card.gradientTo ?? '#14213D'} 100%)`,
+                            backgroundSize: '126px, auto',
+                            backgroundRepeat: 'repeat, no-repeat',
+                          }}
+                        />
+                      )}
+                      <h3
+                        data-anchor-heading={tierCardId ? '' : undefined}
+                        className="font-heading text-primary"
+                        style={{
+                          fontSize: '26.56px',
+                          fontWeight: 300,
+                          fontStyle: 'italic',
+                          letterSpacing: '-0.797px',
+                          lineHeight: '32px',
+                        }}
+                      >
+                        {card.name}
+                      </h3>
                   <p
                     className="text-text-dark"
                     style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
@@ -711,12 +714,14 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                       );
                     })}
                   </ul>
-                </div>
-              ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       {/* ── 2-col Image + Text Cards (e.g. Gym: Personal Training / Group Fitness Classes) ──
           Mirrors the Framer prototype's white card grid: image on top, italic
@@ -725,99 +730,112 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       {venue.cardSections && venue.cardSections.length > 0 && (
         <section className="bg-bg pb-[120px]">
           <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '60px' }}>
-            {venue.cardSections.map((group, gIdx) => (
-              <div key={`cardgroup-${gIdx}`} className="flex flex-col" style={{ gap: '32px' }}>
-                {(group.heading || group.subheading) && (
-                  <div className="text-center flex flex-col" style={{ gap: '12px' }}>
-                    {group.heading && (
-                      <h2
-                        className="font-heading text-primary"
-                        style={{
-                          fontSize: '26.56px',
-                          fontWeight: 300,
-                          fontStyle: 'italic',
-                          letterSpacing: '-0.797px',
-                        }}
-                      >
-                        {group.heading}
-                      </h2>
-                    )}
-                    {group.subheading && (
-                      <p
-                        className="text-text-dark/70 max-w-2xl mx-auto"
-                        style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
-                      >
-                        {group.subheading}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-                  {group.cards.map((card, cIdx) => {
-                    const inner = (
-                      <div className="bg-white overflow-hidden flex flex-col h-full transition-shadow hover:shadow-md">
-                        <div className="aspect-[4/3] overflow-hidden">
-                          <img
-                            src={imgSrc(card.image)}
-                            alt={card.imageAlt ?? card.heading}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div
-                          className="flex flex-col items-center text-center px-8"
-                          style={{ paddingTop: '32px', paddingBottom: '32px', gap: '16px' }}
+            {venue.cardSections.map((group, gIdx) => {
+              const groupId = group.heading ? slug(group.heading) : undefined;
+              return (
+                <div
+                  key={`cardgroup-${gIdx}`}
+                  id={groupId}
+                  data-spy-anchor={groupId ? 'true' : undefined}
+                  className="flex flex-col"
+                  style={{ gap: '32px' }}
+                >
+                  {(group.heading || group.subheading) && (
+                    <div className="text-center flex flex-col" style={{ gap: '12px' }}>
+                      {group.heading && (
+                        <h2
+                          data-anchor-heading={groupId ? '' : undefined}
+                          className="font-heading text-primary"
+                          style={{
+                            fontSize: '26.56px',
+                            fontWeight: 300,
+                            fontStyle: 'italic',
+                            letterSpacing: '-0.797px',
+                          }}
                         >
-                          <h3
-                            className="font-heading text-primary"
-                            style={{
-                              fontSize: '26.56px',
-                              fontWeight: 300,
-                              fontStyle: 'italic',
-                              letterSpacing: '-0.797px',
-                              lineHeight: '32px',
-                            }}
+                          {group.heading}
+                        </h2>
+                      )}
+                      {group.subheading && (
+                        <p
+                          className="text-text-dark/70 max-w-2xl mx-auto"
+                          style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
+                        >
+                          {group.subheading}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+                    {group.cards.map((card, cIdx) => {
+                      const cardId = slug(card.heading);
+                      const inner = (
+                        <div className="bg-white overflow-hidden flex flex-col h-full transition-shadow hover:shadow-md">
+                          <div className="aspect-[4/3] overflow-hidden">
+                            <img
+                              src={imgSrc(card.image)}
+                              alt={card.imageAlt ?? card.heading}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div
+                            className="flex flex-col items-center text-center px-8"
+                            style={{ paddingTop: '32px', paddingBottom: '32px', gap: '16px' }}
                           >
-                            {card.heading}
-                          </h3>
-                          <p
-                            className="text-text-dark"
-                            style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
-                          >
-                            {card.description}
-                          </p>
-                          {card.cta && (
-                            <span
-                              className="inline-flex items-center gap-2 text-primary uppercase mt-2"
-                              style={{ fontSize: '13.6px', fontWeight: 700, letterSpacing: '0.04em' }}
+                            <h3
+                              data-anchor-heading={!card.cta && cardId ? '' : undefined}
+                              className="font-heading text-primary"
+                              style={{
+                                fontSize: '26.56px',
+                                fontWeight: 300,
+                                fontStyle: 'italic',
+                                letterSpacing: '-0.797px',
+                                lineHeight: '32px',
+                              }}
                             >
-                              {card.cta.label}
-                              <CtaIcon name="arrow" size={18} className="text-accent" />
-                            </span>
-                          )}
+                              {card.heading}
+                            </h3>
+                            <p
+                              className="text-text-dark"
+                              style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
+                            >
+                              {card.description}
+                            </p>
+                            {card.cta && (
+                              <span
+                                className="inline-flex items-center gap-2 text-primary uppercase mt-2"
+                                style={{ fontSize: '13.6px', fontWeight: 700, letterSpacing: '0.04em' }}
+                              >
+                                {card.cta.label}
+                                <CtaIcon name="arrow" size={18} className="text-accent" />
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                    const key = `${card.heading}-${cIdx}`;
-                    if (!card.cta) return <div key={key}>{inner}</div>;
-                    return isHardLink(card.cta.href, card.cta.isExternal) ? (
-                      <a
-                        key={key}
-                        href={card.cta.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block h-full"
-                      >
-                        {inner}
-                      </a>
-                    ) : (
-                      <Link key={key} to={card.cta.href} className="block h-full">
-                        {inner}
-                      </Link>
-                    );
-                  })}
+                      );
+                      const key = `${card.heading}-${cIdx}`;
+                      if (!card.cta) return <div key={key} id={cardId}>{inner}</div>;
+                      return isHardLink(card.cta.href, card.cta.isExternal) ? (
+                        <a
+                          key={key}
+                          id={cardId}
+                          href={card.cta.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block h-full"
+                        >
+                          {inner}
+                        </a>
+                      ) : (
+                        <Link key={key} id={cardId} to={card.cta.href} className="block h-full">
+                          {inner}
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -834,13 +852,15 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
             : cols === 2
               ? 'grid-cols-1 md:grid-cols-2'
               : 'grid-cols-1 md:grid-cols-3';
+        const venueSectionId = slug(venue.venueCards.heading, 'venues');
         return (
-          <section className="bg-bg pb-[120px]">
+          <section id={venueSectionId} data-spy-anchor={venueSectionId ? 'true' : undefined} className="bg-bg pb-[120px]">
             <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '48px' }}>
               {(venue.venueCards.heading || venue.venueCards.subheading) && (
                 <div className="text-center flex flex-col" style={{ gap: '16px' }}>
                   {venue.venueCards.heading && (
                     <h2
+                      data-anchor-heading={venueSectionId ? '' : undefined}
                       className="font-heading text-primary"
                       style={{
                         fontSize: '38.4px',
@@ -864,40 +884,43 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                 </div>
               )}
               <div className={`grid ${colsClass} gap-8`}>
-                {venue.venueCards.cards.map((card, i) => (
-                  <div key={`${card.heading}-${i}`} className="flex flex-col bg-white">
-                    {imgSrc(card.image) ? (
-                      <div className="aspect-square overflow-hidden">
-                        <img
-                          src={imgSrc(card.image)}
-                          alt={card.imageAlt ?? card.heading}
-                          className="w-full h-full object-cover"
+                {venue.venueCards.cards.map((card, i) => {
+                  const cardId = slug(card.heading);
+                  return (
+                    <div key={`${card.heading}-${i}`} id={cardId} className="flex flex-col bg-white">
+                      {imgSrc(card.image) ? (
+                        <div className="aspect-square overflow-hidden">
+                          <img
+                            src={imgSrc(card.image)}
+                            alt={card.imageAlt ?? card.heading}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          aria-hidden
+                          className="aspect-square w-full"
+                          style={{
+                            backgroundImage: STRIPE_PATTERN_SVG,
+                            backgroundSize: '64px',
+                            backgroundRepeat: 'repeat',
+                          }}
                         />
-                      </div>
-                    ) : (
-                      <div
-                        aria-hidden
-                        className="aspect-square w-full"
-                        style={{
-                          backgroundImage: STRIPE_PATTERN_SVG,
-                          backgroundSize: '64px',
-                          backgroundRepeat: 'repeat',
-                        }}
-                      />
-                    )}
-                    <div className="flex flex-col px-8" style={{ paddingTop: '32px', paddingBottom: '32px', gap: '16px' }}>
-                      <h3
-                        className="font-heading text-primary"
-                        style={{
-                          fontSize: '26.56px',
-                          fontWeight: 300,
-                          fontStyle: 'italic',
-                          letterSpacing: '-0.797px',
-                          lineHeight: '32px',
-                        }}
-                      >
-                        {card.heading}
-                      </h3>
+                      )}
+                      <div className="flex flex-col px-8" style={{ paddingTop: '32px', paddingBottom: '32px', gap: '16px' }}>
+                        <h3
+                          data-anchor-heading={cardId ? '' : undefined}
+                          className="font-heading text-primary"
+                          style={{
+                            fontSize: '26.56px',
+                            fontWeight: 300,
+                            fontStyle: 'italic',
+                            letterSpacing: '-0.797px',
+                            lineHeight: '32px',
+                          }}
+                        >
+                          {card.heading}
+                        </h3>
                       <div className="h-px w-12 bg-text-dark/30" aria-hidden />
                       {card.capacity && (
                         <p
@@ -915,7 +938,8 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                       </p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -928,13 +952,15 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       {venue.packageCards && venue.packageCards.cards.length > 0 && (() => {
         const cols = venue.packageCards.columns ?? 3;
         const colsClass = cols === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-3';
+        const pkgSectionId = slug(venue.packageCards.heading, 'packages');
         return (
-          <section className="bg-bg pb-[120px]">
+          <section id={pkgSectionId} data-spy-anchor={pkgSectionId ? 'true' : undefined} className="bg-bg pb-[120px]">
             <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '48px' }}>
               {(venue.packageCards.heading || venue.packageCards.subheading) && (
                 <div className="text-center flex flex-col" style={{ gap: '16px' }}>
                   {venue.packageCards.heading && (
                     <h2
+                      data-anchor-heading={pkgSectionId ? '' : undefined}
                       className="font-heading text-primary"
                       style={{
                         fontSize: '38.4px',
@@ -958,40 +984,43 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                 </div>
               )}
               <div className={`grid ${colsClass} gap-8`}>
-                {venue.packageCards.cards.map((card, i) => (
-                  <div key={`${card.heading}-${i}`} className="flex flex-col bg-white">
-                    {card.image ? (
-                      <div className="aspect-square overflow-hidden">
-                        <img
-                          src={imgSrc(card.image)}
-                          alt={card.heading}
-                          className="w-full h-full object-cover"
+                {venue.packageCards.cards.map((card, i) => {
+                  const cardId = slug(card.heading);
+                  return (
+                    <div key={`${card.heading}-${i}`} id={cardId} className="flex flex-col bg-white">
+                      {card.image ? (
+                        <div className="aspect-square overflow-hidden">
+                          <img
+                            src={imgSrc(card.image)}
+                            alt={card.heading}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          aria-hidden
+                          className="aspect-square w-full"
+                          style={{
+                            backgroundImage: STRIPE_PATTERN_SVG,
+                            backgroundSize: '64px',
+                            backgroundRepeat: 'repeat',
+                          }}
                         />
-                      </div>
-                    ) : (
-                      <div
-                        aria-hidden
-                        className="aspect-square w-full"
-                        style={{
-                          backgroundImage: STRIPE_PATTERN_SVG,
-                          backgroundSize: '64px',
-                          backgroundRepeat: 'repeat',
-                        }}
-                      />
-                    )}
-                    <div className="flex flex-col px-8" style={{ paddingTop: '32px', paddingBottom: '32px', gap: '20px' }}>
-                      <h3
-                        className="font-heading text-primary"
-                        style={{
-                          fontSize: '26.56px',
-                          fontWeight: 300,
-                          fontStyle: 'italic',
-                          letterSpacing: '-0.797px',
-                          lineHeight: '32px',
-                        }}
-                      >
-                        {card.heading}
-                      </h3>
+                      )}
+                      <div className="flex flex-col px-8" style={{ paddingTop: '32px', paddingBottom: '32px', gap: '20px' }}>
+                        <h3
+                          data-anchor-heading={cardId ? '' : undefined}
+                          className="font-heading text-primary"
+                          style={{
+                            fontSize: '26.56px',
+                            fontWeight: 300,
+                            fontStyle: 'italic',
+                            letterSpacing: '-0.797px',
+                            lineHeight: '32px',
+                          }}
+                        >
+                          {card.heading}
+                        </h3>
                       <div className="h-px w-12 bg-text-dark/30" aria-hidden />
                       <p
                         className="text-primary"
@@ -1021,7 +1050,8 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                       </ul>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -1053,10 +1083,24 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
               : cols === 2
                 ? 'grid-cols-1 md:grid-cols-2'
                 : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3';
+        const promoSectionId = slug(
+          venue.promoCards.heading,
+          lookupSlug === 'aquatics' ? 'our-aquatic-programs' : 'programs',
+        );
+        const aquaticsAlias =
+          lookupSlug === 'aquatics' && promoSectionId !== 'our-aquatic-programs'
+            ? 'our-aquatic-programs'
+            : undefined;
         return (
-          <section id="our-aquatic-programs" className="py-16 bg-white scroll-mt-24">
+          <section
+            id={promoSectionId}
+            data-anchor-id={aquaticsAlias}
+            data-spy-anchor={promoSectionId ? 'true' : undefined}
+            className="py-16 bg-white scroll-mt-24"
+          >
             <div className="max-w-7xl mx-auto px-10">
               <h2
+                data-anchor-heading={promoSectionId ? '' : undefined}
                 className="font-heading text-primary text-center mb-4"
                 style={{ fontSize: '26.56px', fontWeight: 300, fontStyle: 'italic' }}
               >
@@ -1072,6 +1116,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
               )}
               <div className={`grid ${colsClass} gap-4`}>
                 {venue.promoCards.cards.map((card, i) => {
+                  const promoCardId = slug(card.title);
                   if (variant === 'overlay') {
                     const inner = (
                       <div
@@ -1101,6 +1146,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                           style={{ gap: '10px' }}
                         >
                           <h3
+                            data-anchor-heading={!card.cta && promoCardId ? '' : undefined}
                             className="text-white"
                             style={{
                               fontFamily: 'Lato, sans-serif',
@@ -1142,12 +1188,13 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                       </div>
                     );
                     const key = `${card.title}-${i}`;
-                    if (!card.cta) return <div key={key}>{inner}</div>;
+                    if (!card.cta) return <div key={key} id={promoCardId}>{inner}</div>;
                     const cardLinkClass =
                       'block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
                     return isHardLink(card.cta.href, card.cta.isExternal) ? (
                       <a
                         key={key}
+                        id={promoCardId}
                         href={card.cta.href}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -1159,6 +1206,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                     ) : (
                       <Link
                         key={key}
+                        id={promoCardId}
                         to={card.cta.href}
                         className={cardLinkClass}
                         aria-label={`${card.title} — ${card.cta.label}`}
@@ -1169,7 +1217,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                   }
                   // Default card variant
                   return (
-                    <div key={i} className="bg-bg rounded-lg overflow-hidden shadow-sm">
+                    <div key={i} id={promoCardId} className="bg-bg rounded-lg overflow-hidden shadow-sm">
                       {card.image && (
                         <div className="aspect-[16/9] overflow-hidden">
                           <img src={imgSrc(card.image)} alt={card.title} className="w-full h-full object-cover" />
@@ -1185,6 +1233,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                           </p>
                         )}
                         <h3
+                          data-anchor-heading={promoCardId ? '' : undefined}
                           className="font-heading text-primary"
                           style={{ fontSize: '20.8px', fontWeight: 700, letterSpacing: '-0.416px' }}
                         >
@@ -1240,24 +1289,28 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       })()}
 
       {/* ── Meet the Team ── */}
-      {venue.teamMembers && venue.teamMembers.length > 0 && (
-        <section className="py-16 bg-bg">
-          <div className="max-w-7xl mx-auto px-10">
-            <h2
-              className="font-heading text-primary text-center mb-10"
-              style={{ fontSize: '26.56px', fontWeight: 300, fontStyle: 'italic' }}
-            >
-              {venue.teamHeading ?? 'Meet Our Team'}
-            </h2>
-            <div
-              className={
-                venue.teamLayout === 'card'
-                  ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6'
-                  : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8'
-              }
-            >
-              {venue.teamMembers.map((m) => {
-                const isCard = venue.teamLayout === 'card';
+      {venue.teamMembers && venue.teamMembers.length > 0 && (() => {
+        const teamSectionId = slug(venue.teamHeading ?? 'Meet Our Team');
+        return (
+          <section id={teamSectionId} data-spy-anchor={teamSectionId ? 'true' : undefined} className="py-16 bg-bg">
+            <div className="max-w-7xl mx-auto px-10">
+              <h2
+                data-anchor-heading={teamSectionId ? '' : undefined}
+                className="font-heading text-primary text-center mb-10"
+                style={{ fontSize: '26.56px', fontWeight: 300, fontStyle: 'italic' }}
+              >
+                {venue.teamHeading ?? 'Meet Our Team'}
+              </h2>
+              <div
+                className={
+                  venue.teamLayout === 'card'
+                    ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6'
+                    : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-8'
+                }
+              >
+                {venue.teamMembers.map((m) => {
+                  const memberId = slug(m.name);
+                  const isCard = venue.teamLayout === 'card';
                 const offX = m.imageOffsetX ?? 50;
                 const offY = m.imageOffsetY ?? 50;
                 const zoom = m.imageZoom ?? 1;
@@ -1290,7 +1343,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                 ) : null;
                 if (isCard) {
                   return (
-                    <div key={m.name} className="flex flex-col overflow-hidden">
+                    <div key={m.name} id={memberId} className="flex flex-col overflow-hidden">
                       {avatar}
                     </div>
                   );
@@ -1354,7 +1407,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                 // No headshot: still allow opening via name (bio modal) or link.
                 if (!avatar && (hasModal || hasLink)) {
                   return (
-                    <div key={m.name} className="flex flex-col items-center text-center">
+                    <div key={m.name} id={memberId} className="flex flex-col items-center text-center">
                       {hasModal ? (
                         <button
                           type="button"
@@ -1395,7 +1448,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                   );
                 }
                 return (
-                  <div key={m.name} className="flex flex-col items-center text-center">
+                  <div key={m.name} id={memberId} className="flex flex-col items-center text-center">
                     {avatar && wrapAvatar(avatar)}
                     {nameBlock}
                     {m.bio && (
@@ -1409,10 +1462,11 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                   </div>
                 );
               })}
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       {/* ── Numbered steps (TAC Connect "Get Started") ── */}
       {venue.steps && venue.steps.items.length > 0 && (
@@ -1450,17 +1504,22 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       )}
 
       {/* ── FAQ ── */}
-      {venue.faq && venue.faq.length > 0 && (
-        <div id="faq" className="scroll-mt-24">
-          <FaqAccordion
-            heading={venue.faqHeading ?? 'Frequently Asked Questions'}
-            items={venue.faq.map((f) => ({
-              question: f.question,
-              answer: f.answerBlocks?.length ? <FaqAnswerBlocks blocks={f.answerBlocks} /> : f.answer,
-            }))}
-          />
-        </div>
-      )}
+      {venue.faq && venue.faq.length > 0 && (() => {
+        const faqTitle = venue.faqHeading ?? 'Frequently Asked Questions';
+        const faqAnchorId = slugifyAnchor(faqTitle, 'faq');
+        return (
+          <div id={faqAnchorId !== 'faq' ? 'faq' : undefined} className="scroll-mt-24">
+            <FaqAccordion
+              anchorId={faqAnchorId}
+              heading={faqTitle}
+              items={venue.faq.map((f) => ({
+                question: f.question,
+                answer: f.answerBlocks?.length ? <FaqAnswerBlocks blocks={f.answerBlocks} /> : f.answer,
+              }))}
+            />
+          </div>
+        );
+      })()}
 
       {/* ── Back link ── */}
       <section className="py-10 bg-bg">

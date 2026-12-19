@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { slugifyAnchor } from '../../lib/anchor';
 import type { TimelineSlide } from '../../lib/types';
 
 const AUTOPLAY_MS = 6000;
@@ -28,9 +29,12 @@ export function HeritageTimeline({
   const goTo = (i: number) => setActive((i + slides.length) % slides.length);
   const prev = () => goTo(active - 1);
   const next = () => goTo(active + 1);
+  const sectionId = slugifyAnchor(heading, 'heritage');
 
   return (
     <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
       className="relative overflow-hidden bg-primary text-white py-16 md:py-24"
       style={
         backgroundImage
@@ -47,6 +51,7 @@ export function HeritageTimeline({
           {/* Left column */}
           <div className="lg:max-w-[480px]">
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className="font-heading italic text-white"
               style={{
                 fontSize: 'clamp(1.875rem, 2.4vw + 1rem, 2.4rem)',

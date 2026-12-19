@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { CollageImage } from '../../lib/types';
 
 interface CollageGalleryProps {
@@ -17,9 +18,14 @@ const SLOTS: { col: string; row: string; aspect: string; rotate?: string; offset
 export function CollageGallery({ label, heading, images }: CollageGalleryProps) {
   if (!images || images.length === 0) return null;
   const visible = images.slice(0, SLOTS.length);
+  const sectionId = slugifyAnchor(heading, label);
 
   return (
-    <section className="bg-bg py-16 md:py-24">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg py-16 md:py-24"
+    >
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         {(label || heading) && (
           <div className="text-center mb-12 md:mb-16">
@@ -30,6 +36,7 @@ export function CollageGallery({ label, heading, images }: CollageGalleryProps) 
             )}
             {heading && (
               <h2
+                data-anchor-heading={sectionId ? '' : undefined}
                 className="font-heading italic text-primary mx-auto max-w-3xl"
                 style={{
                   fontSize: 'clamp(2rem, 2.6vw + 1rem, 2.8rem)',

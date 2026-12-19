@@ -26,9 +26,9 @@ After deployment: `npm run verify:ssr -- https://dev.amclub.org.sg`. The fixture
 
 ## Routing and rollback
 
-All existing website pages now render CMS content on the server, including nested details and collection pages. Unknown content returns 404; the legacy Eagles Rewards URL redirects to Niche Group Membership. Typed initial data keeps hydration from replacing server content with a second fetch. Interactions remain client-side.
+All website pages render CMS content on the server, including nested details, collection pages, OpenGraph/canonical metadata, and connected Schema.org JSON-LD (`@graph`). Unknown content returns 404; the legacy Eagles Rewards URL redirects to Niche Group Membership. Typed initial data keeps hydration from replacing server content with a second fetch. Interactions remain client-side.
 
-The `NEXT_HOME_ENABLED` switch remains dev-only. Disabling it returns nginx to Vite. Uat/prod continue using Vite until promotion is explicitly authorized. The CMS document middleware supports authenticated draft preview; configure the target environment's `PREVIEW_TOKEN`. Preview navigation retains the URL parameters.
+`NEXT_HOME_ENABLED` defaults to `true` across `dev`, `uat`, and `prod` (via `.github/workflows/deploy.yml` and `infra/index.ts`). Setting `NEXT_HOME_ENABLED=false` in a GitHub environment's variables and redeploying returns nginx to the Vite bundle without changing code. The CMS document middleware supports authenticated draft preview; configure the target environment's `PREVIEW_TOKEN`. Preview navigation retains the URL parameters and omits public JSON-LD / indexing.
 
 Stop the production preview before rebuilding, then restart it after the build
 finishes so standalone code and static chunks match. Use `npm run dev` while

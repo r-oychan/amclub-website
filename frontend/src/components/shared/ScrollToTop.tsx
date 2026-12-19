@@ -1,12 +1,5 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { HashAnchorManager } from './hash-anchor-manager';
 
 export function ScrollToTop() {
-  const { pathname } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-  }, [pathname]);
-
-  return null;
+  return <HashAnchorManager />;
 }

@@ -145,7 +145,7 @@ export default function MembershipPage({ initialData }: { initialData?: Membersh
       )}
 
       {programCards.length > 0 && (
-        <MembershipPrograms cards={programCards} />
+        <MembershipPrograms heading={data.programs?.heading} cards={programCards} />
       )}
 
       {data.beginJourneyCta && (

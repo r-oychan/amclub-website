@@ -1,3 +1,4 @@
+import { slugifyAnchor } from '../../lib/anchor';
 import type { CtaButton } from '../../lib/types';
 
 interface SidebarLink extends CtaButton {
@@ -17,13 +18,20 @@ export function GovernanceBlock({
   sidebarBody?: string;
   links: SidebarLink[];
 }) {
+  const sectionId = slugifyAnchor(heading, 'club-governance');
+  const sidebarId = slugifyAnchor(sidebarHeading);
   return (
-    <section className="bg-bg py-16 md:py-24">
+    <section
+      id={sectionId}
+      data-spy-anchor={sectionId ? 'true' : undefined}
+      className="bg-bg py-16 md:py-24"
+    >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-10 lg:gap-16 items-start">
           {/* Left: heading + body */}
           <div className="lg:max-w-[520px]">
             <h2
+              data-anchor-heading={sectionId ? '' : undefined}
               className="font-heading italic text-primary mb-5"
               style={{ fontSize: 'clamp(2rem, 2.6vw + 1rem, 2.8rem)', fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.05 }}
             >
@@ -41,8 +49,9 @@ export function GovernanceBlock({
           </div>
 
           {/* Right: navy CTA card */}
-          <aside className="bg-primary text-white p-8 md:p-10 lg:p-12">
+          <aside id={sidebarId !== sectionId ? sidebarId : undefined} className="bg-primary text-white p-8 md:p-10 lg:p-12">
             <h3
+              data-anchor-heading={sidebarId && sidebarId !== sectionId ? '' : undefined}
               className="font-heading italic text-white mb-5"
               style={{ fontSize: 'clamp(1.5rem, 1.6vw + 1rem, 1.875rem)', fontWeight: 300, letterSpacing: '-0.03em', lineHeight: 1.1 }}
             >

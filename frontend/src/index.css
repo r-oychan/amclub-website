@@ -23,6 +23,37 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Offset anchored sections/headings below the fixed floating top bar */
+main [id],
+main [data-anchor-id] {
+  scroll-margin-top: 7rem;
+}
+
+/* Clickable header anchors — zero-width glyph avoids shifting centered titles */
+[data-anchor-heading] {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  [data-anchor-heading]::after {
+    content: '#';
+    display: inline-block;
+    width: 0;
+    overflow: visible;
+    transform: translateX(0.32em);
+    opacity: 0;
+    font-family: var(--font-body);
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.72em;
+    transition: opacity 160ms ease;
+  }
+
+  [data-anchor-heading]:hover::after {
+    opacity: 0.42;
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
