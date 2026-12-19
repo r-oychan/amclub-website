@@ -34,13 +34,18 @@ export function Hero({ heading, subheading, cta, backgroundImage, slides, varian
 
   return (
     <section
-      className={`relative ${heightClass} flex ${sectionLayout} text-center text-white`}
-      style={
-        bg
-          ? { backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-          : undefined
-      }
+      className={`relative overflow-hidden ${heightClass} flex ${sectionLayout} text-center text-white`}
     >
+      {bg && (
+        <img
+          src={bg}
+          alt=""
+          fetchPriority="high"
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+        />
+      )}
       <div className={`absolute inset-0 ${bg ? 'bg-primary/60' : 'bg-primary'}`} />
       <div className={`relative z-10 max-w-3xl mx-auto px-4 ${isCompact ? '' : 'py-24'}`}>
         {isCompact ? (

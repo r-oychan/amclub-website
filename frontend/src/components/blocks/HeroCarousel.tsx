@@ -46,18 +46,24 @@ export function HeroCarousel({
   // the immersive full-screen cover layout regardless of the toggle.
   const fit = mobileFitMedia && isMobile;
   const [current, setCurrent] = useState(0);
-  // 0..1 fraction of how far through the active slide we are. Drives the pink
-  // countdown bar — read from video.currentTime/duration on video slides, or
-  // computed as elapsed/autoPlayInterval on image slides.
-  const [progress, setProgress] = useState(0);
+  // Active dot progress bar updated via DOM ref (`scaleX`) instead of 60fps
+  // React state updates so autoplay never blocks main-thread interactions.
+  const progressBarRef = useRef<HTMLSpanElement | null>(null);
   const videoRefs = useRef<Record<number, HTMLVideoElement | null>>({});
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
+  const setBarFraction = useCallback((fraction: number) => {
+    const bar = progressBarRef.current;
+    if (!bar) return;
+    const clamped = Math.max(0, Math.min(1, fraction));
+    bar.style.transform = `scaleX(${clamped.toFixed(4)})`;
+  }, []);
+
   const goTo = (index: number) => {
     const next = ((index % slides.length) + slides.length) % slides.length;
-    setProgress(0);
+    setBarFraction(0);
     setCurrent(next);
   };
 
@@ -81,7 +87,7 @@ export function HeroCarousel({
   };
 
   const advance = () => {
-    setProgress(0);
+    setBarFraction(0);
     setCurrent((prev) => (prev + 1) % slides.length);
   };
 
@@ -89,8 +95,8 @@ export function HeroCarousel({
   const currentIsVideo = !!currentSlide?.backgroundVideo;
 
   // Drive playback: video slides advance on `ended`, image slides on a timer.
-  // The progress fraction is updated each frame from the real source of truth
-  // (video.currentTime for videos, elapsed time for images).
+  // The progress fraction is updated each frame on `progressBarRef` directly
+  // without triggering 60fps React re-renders.
   useEffect(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -100,6 +106,7 @@ export function HeroCarousel({
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    setBarFraction(0);
     // Pause any video that isn't the new active slide. Critically: do NOT
     // reset its currentTime — the previous slide is still mid-transition out
     // of view, and rewinding it to frame 0 would visibly snap the picture
@@ -123,22 +130,23 @@ export function HeroCarousel({
       const tick = () => {
         const vid = videoRefs.current[current];
         if (vid && isFinite(vid.duration) && vid.duration > 0) {
-          setProgress(Math.min(1, vid.currentTime / vid.duration));
+          setBarFraction(vid.currentTime / vid.duration);
         }
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
       // Slide advance is handled by <video onEnded> below.
     } else {
-      const start = performance.now();
-      const tick = () => {
-        const elapsed = performance.now() - start;
-        setProgress(Math.min(1, elapsed / autoPlayInterval));
+      let start: number | null = null;
+      const tick = (now: number) => {
+        if (start === null) start = now;
+        const elapsed = now - start;
+        setBarFraction(elapsed / autoPlayInterval);
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
       timerRef.current = setTimeout(() => {
-        setProgress(0);
+        setBarFraction(0);
         setCurrent((prev) => (prev + 1) % slides.length);
       }, autoPlayInterval);
     }
@@ -153,7 +161,7 @@ export function HeroCarousel({
         rafRef.current = null;
       }
     };
-  }, [current, currentIsVideo, slides.length, autoPlayInterval]);
+  }, [current, currentIsVideo, slides.length, autoPlayInterval, setBarFraction]);
 
   const handleVideoEnded = (i: number) => {
     if (i !== current) return;
@@ -230,23 +238,19 @@ export function HeroCarousel({
             <div
               key={i}
               className={`relative flex-shrink-0 w-full bg-primary ${fit ? 'flex flex-col justify-center' : 'h-full'}`}
-              style={
-                !fit && !isVideo && slide.backgroundImage
-                  ? {
-                      backgroundImage: `url(${slide.backgroundImage})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                    }
-                  : undefined
-              }
             >
-              {/* Fit mode: real <img> at natural aspect ratio, capped to viewport
-                  width/height so the whole banner (incl. baked-in text) is visible. */}
-              {fit && !isVideo && slide.backgroundImage && (
+              {!isVideo && slide.backgroundImage && (
                 <img
                   src={slide.backgroundImage}
                   alt={slide.title || ''}
-                  className="block w-full max-h-svh object-contain"
+                  fetchPriority={i === 0 ? 'high' : 'low'}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  className={
+                    fit
+                      ? 'block w-full max-h-svh object-contain'
+                      : 'absolute inset-0 w-full h-full object-cover pointer-events-none select-none'
+                  }
                 />
               )}
               {isVideo && (
@@ -258,7 +262,7 @@ export function HeroCarousel({
                   poster={slide.backgroundImage || undefined}
                   muted
                   playsInline
-                  preload="metadata"
+                  preload={i === 0 ? 'metadata' : 'none'}
                   onEnded={() => handleVideoEnded(i)}
                   className={
                     fit
@@ -441,10 +445,11 @@ export function HeroCarousel({
               >
                 {isActive && (
                   <span
-                    className="absolute inset-y-0 left-0 rounded-full"
+                    ref={progressBarRef}
+                    className="absolute inset-0 rounded-full origin-left will-change-transform"
                     style={{
                       backgroundColor: '#DF4661',
-                      width: `${Math.round(progress * 100)}%`,
+                      transform: 'scaleX(0)',
                     }}
                   />
                 )}
