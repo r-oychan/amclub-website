@@ -94,7 +94,7 @@ test('sitemap and Markdown escape CMS content, truncate cleanly at word boundari
   assert.match(format.sitemap([{ ...pages[0], url: `${origin}/a&b` }]), /a&amp;b/);
   const md = format.llms({ llmsSummary: 'CMS summary' }, pages, 'Fixture Club', undefined, origin);
   assert.match(md, /^# Fixture Club\n\n> CMS summary/);
-  assert.match(md, /\[llms-full\.txt\]\(<https:\/\/club\.example\/llms-full\.txt>\)/);
+  assert.match(md, /\[llms-full\.txt\]\(https:\/\/club\.example\/llms-full\.txt\)/);
   assert.ok(md.includes('Title \\[unsafe\\]'));
   assert.match(md, /CMS description/);
   assert.match(md, /\.\.\.$/m, 'truncates cleanly at word boundary with ellipsis');
@@ -245,7 +245,7 @@ test('public HTTP controllers serve robots, sitemap, llms, and llms-full, fallba
     assert.match(fullText, /The 2nd Floor/);
     assert.match(fullText, /11:30 AM - 10:00 PM/);
     assert.match(fullText, /## Online Ordering & Delivery Services/);
-    assert.match(fullText, /\[Club Favorites, Straight to Your Door\]\(<https:\/\/club\.example\/dining#club-favorites-straight-to-your-door>\)/);
+    assert.match(fullText, /\[Club Favorites, Straight to Your Door\]\(https:\/\/club\.example\/dining#club-favorites-straight-to-your-door\)/);
     assert.match(fullText, /\*\*TAC2Go!\*\* — Savor your Club favorites in the comforts of your own home\. \(Order Now: https:\/\/amclub\.jotform\.com\/form\/TAC2Go\)/);
     assert.match(fullText, /Retail Store: https:\/\/club\.example\/dining\/essentials/);
     assert.match(fullText, /Who can join the Club\?/);

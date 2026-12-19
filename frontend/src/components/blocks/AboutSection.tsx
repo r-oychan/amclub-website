@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { responsiveImageProps } from '../../lib/image';
 import type { StatItem, CtaButton } from '../../lib/types';
 import { SectionHeader } from '../shared/SectionHeader';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
@@ -72,7 +73,7 @@ export function AboutSection({
                       transform: `translateY(${isVisible ? '0%' : hiddenOffset(0)}) perspective(1200px) rotate(-15deg) rotateX(31deg) rotateY(37deg)`,
                     }}
                   >
-                    <img src={images[0]} alt="" className="w-full h-full object-cover" />
+                    <img {...responsiveImageProps(images[0], 'collage')} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </div>
                 )}
                 {images[1] && (
@@ -88,7 +89,7 @@ export function AboutSection({
                       transform: `translateY(${isVisible ? '0%' : hiddenOffset(1)}) perspective(1200px) rotate(-19deg) rotateX(29deg) rotateY(41deg)`,
                     }}
                   >
-                    <img src={images[1]} alt="" className="w-full h-full object-cover" />
+                    <img {...responsiveImageProps(images[1], 'collage')} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </div>
                 )}
                 {images[2] && (
@@ -104,7 +105,7 @@ export function AboutSection({
                       transform: `translateY(${isVisible ? '0%' : hiddenOffset(2)}) perspective(1200px) rotate(-23deg) rotateX(30deg) rotateY(39deg)`,
                     }}
                   >
-                    <img src={images[2]} alt="" className="w-full h-full object-cover" />
+                    <img {...responsiveImageProps(images[2], 'collage')} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </div>
                 )}
                 {images[3] && (
@@ -120,7 +121,7 @@ export function AboutSection({
                       transform: `translate(-50%, ${isVisible ? '0%' : hiddenOffset(3)}) perspective(1200px) rotate(-25deg) rotateX(35deg) rotateY(31deg)`,
                     }}
                   >
-                    <img src={images[3]} alt="" className="w-full h-full object-cover" />
+                    <img {...responsiveImageProps(images[3], 'collage')} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   </div>
                 )}
               </div>

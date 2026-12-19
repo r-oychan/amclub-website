@@ -12,7 +12,6 @@ const lato = Lato({
 
 const notoSerif = Noto_Serif({
   subsets: ['latin'],
-  weight: ['200', '300', '400', '600', '700'],
   style: ['normal', 'italic'],
   display: 'swap',
   variable: '--font-noto-serif',

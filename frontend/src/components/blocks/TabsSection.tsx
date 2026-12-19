@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import type { TabItem, CollageImage } from '../../lib/types';
 import { SectionLabel } from '../shared/SectionLabel';
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
@@ -124,7 +125,7 @@ export function TabsSection({
                     transition: `opacity 700ms ease-out ${pos.delay}ms, transform 700ms cubic-bezier(0.22, 1, 0.36, 1) ${pos.delay}ms`,
                   }}
                 >
-                  <img src={img.src} alt={img.alt ?? ''} className="w-full h-full object-cover block" />
+                  <img {...responsiveImageProps(img.src, 'collage')} alt={img.alt ?? ''} loading="lazy" decoding="async" className="w-full h-full object-cover block" />
                 </div>
               );
             })}
