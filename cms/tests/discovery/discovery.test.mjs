@@ -23,8 +23,12 @@ function fixture() {
     contentTypes[uid] = { ...schema, uid };
     rows.set(uid, []);
   }
+  for (const extra of ['crawler-settings', 'site-config', 'footer', 'faq-item']) {
+    const uid = `api::${extra}.${extra}`;
+    const schema = JSON.parse(readFileSync(new URL(`../../src/api/${extra}/content-types/${extra}/schema.json`, import.meta.url)));
+    contentTypes[uid] = { ...schema, uid };
+  }
   const settingsUid = 'api::crawler-settings.crawler-settings';
-  contentTypes[settingsUid] = { kind: 'singleType', uid: settingsUid };
   rows.set(settingsUid, [settings]);
   rows.set('api::site-config.site-config', [{ siteName: 'Fixture Club', defaultSeo: { metaDescription: 'A community in Singapore.' } }]);
   rows.set('api::footer.footer', [{ address: '10 Claymore Hill, Singapore', phone: '+65 6737 3411', email: 'info@amclub.org.sg' }]);
@@ -35,12 +39,24 @@ function fixture() {
       faqCategory: { name: 'Membership', displayOrder: 1 },
     },
   ]);
+  const populatable = new Set(['component', 'relation', 'media', 'dynamiczone']);
+  const validateQuery = (uid, params = {}) => {
+    const attrs = contentTypes[uid]?.attributes ?? {};
+    for (const f of params.fields ?? []) {
+      if (f === 'updatedAt') continue;
+      assert.ok(f in attrs && !populatable.has(attrs[f].type), `${uid} scalar field "${f}" must not be a relation/component`);
+    }
+    const popKeys = Array.isArray(params.populate) ? params.populate : Object.keys(params.populate ?? {});
+    for (const p of popKeys) {
+      assert.ok(p in attrs && populatable.has(attrs[p].type), `${uid} populate "${p}" must be a relation/component/media/dynamiczone (got ${attrs[p]?.type})`);
+    }
+  };
   const strapi = {
     contentTypes,
     contentType: (uid) => contentTypes[uid],
     documents: (uid) => ({
-      async findFirst(params) { reads.push({ uid, ...params }); return rows.get(uid)?.[0] ?? null; },
-      async findMany(params) { reads.push({ uid, ...params }); return (rows.get(uid) ?? []).slice(params.start, params.start + params.limit); },
+      async findFirst(params) { validateQuery(uid, params); reads.push({ uid, ...params }); return rows.get(uid)?.[0] ?? null; },
+      async findMany(params) { validateQuery(uid, params); reads.push({ uid, ...params }); return (rows.get(uid) ?? []).slice(params.start, params.start + params.limit); },
     }),
     log: { error() {} },
   };
