@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
+import { responsiveImageProps } from '../../lib/image';
 import type { HeroSlide, HeroZone } from '../../lib/types';
 import { Button } from '../shared/Button';
 
@@ -46,6 +47,10 @@ export function HeroCarousel({
   // the immersive full-screen cover layout regardless of the toggle.
   const fit = mobileFitMedia && isMobile;
   const [current, setCurrent] = useState(0);
+  // Defer downloading horizontal off-screen slides (i > 0) until post-load idle
+  // or user interaction so Chrome's horizontal lazy-load margin never pulls 3+ MB
+  // of secondary hero banners ahead of Slide 0 LCP.
+  const [secondarySlidesReady, setSecondarySlidesReady] = useState(false);
   // Active dot progress bar updated via DOM ref (`scaleX`) instead of 60fps
   // React state updates so autoplay never blocks main-thread interactions.
   const progressBarRef = useRef<HTMLSpanElement | null>(null);
@@ -53,6 +58,23 @@ export function HeroCarousel({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (secondarySlidesReady || slides.length <= 1) return;
+    let id = 0;
+    const arm = () => {
+      id = window.setTimeout(() => setSecondarySlidesReady(true), 2500);
+    };
+    if (document.readyState === 'complete') {
+      arm();
+    } else {
+      window.addEventListener('load', arm, { once: true });
+    }
+    return () => {
+      window.removeEventListener('load', arm);
+      if (id) window.clearTimeout(id);
+    };
+  }, [secondarySlidesReady, slides.length]);
 
   const setBarFraction = useCallback((fraction: number) => {
     const bar = progressBarRef.current;
@@ -63,6 +85,7 @@ export function HeroCarousel({
 
   const goTo = (index: number) => {
     const next = ((index % slides.length) + slides.length) % slides.length;
+    setSecondarySlidesReady(true);
     setBarFraction(0);
     setCurrent(next);
   };
@@ -71,6 +94,7 @@ export function HeroCarousel({
   // slide. Vertical pans fall through to normal page scrolling, and taps stay
   // taps (links/CTAs keep working) since we never preventDefault.
   const handleTouchStart = (e: React.TouchEvent) => {
+    setSecondarySlidesReady(true);
     const t = e.touches[0];
     touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
@@ -174,6 +198,9 @@ export function HeroCarousel({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
+      {!currentSlide?.title?.trim() && (
+        <h1 className="sr-only">The American Club Singapore</h1>
+      )}
       {/* Slides */}
       <div
         className="flex h-full transition-transform duration-700 ease-in-out"
@@ -234,17 +261,21 @@ export function HeroCarousel({
             </>
           );
 
+          const shouldLoadMedia = i === 0 || i === current || secondarySlidesReady;
+
           return (
             <div
               key={i}
+              aria-hidden={i !== current || undefined}
+              inert={i !== current || undefined}
               className={`relative flex-shrink-0 w-full bg-primary ${fit ? 'flex flex-col justify-center' : 'h-full'}`}
             >
-              {!isVideo && slide.backgroundImage && (
+              {!isVideo && slide.backgroundImage && shouldLoadMedia && (
                 <img
-                  src={slide.backgroundImage}
+                  {...responsiveImageProps(slide.backgroundImage, 'hero')}
                   alt={slide.title || ''}
                   fetchPriority={i === 0 ? 'high' : 'low'}
-                  loading={i === 0 ? 'eager' : 'lazy'}
+                  loading={i === 0 ? undefined : 'lazy'}
                   decoding="async"
                   className={
                     fit
@@ -253,13 +284,13 @@ export function HeroCarousel({
                   }
                 />
               )}
-              {isVideo && (
+              {isVideo && shouldLoadMedia && (
                 <video
                   ref={(el) => { videoRefs.current[i] = el; }}
                   src={slide.backgroundVideo}
                   // Poster: fall back to backgroundImage if also provided so the
                   // first frame doesn't flash black before the video starts.
-                  poster={slide.backgroundImage || undefined}
+                  poster={slide.backgroundImage ? responsiveImageProps(slide.backgroundImage, 'hero').src : undefined}
                   muted
                   playsInline
                   preload={i === 0 ? 'metadata' : 'none'}
@@ -425,8 +456,8 @@ export function HeroCarousel({
         <div
           className={
             fit
-              ? 'relative z-20 flex items-center justify-center gap-2 pt-3 pb-5'
-              : 'absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20'
+              ? 'relative z-20 flex items-center justify-center gap-0.5 pt-2 pb-4'
+              : 'absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-0.5 z-20'
           }
         >
           {slides.map((_, i) => {
@@ -434,25 +465,31 @@ export function HeroCarousel({
             return (
               <button
                 key={i}
+                type="button"
                 onClick={() => goTo(i)}
                 aria-label={`Go to slide ${i + 1}`}
-                className="relative overflow-hidden rounded-full transition-all duration-300 ease-in-out"
-                style={{
-                  width: isActive ? '32px' : '8px',
-                  height: '8px',
-                  backgroundColor: isActive ? 'rgba(255,255,255,1)' : 'rgba(255,255,255,0.5)',
-                }}
+                aria-current={isActive ? 'true' : undefined}
+                className="min-w-[28px] min-h-[28px] p-2 flex items-center justify-center cursor-pointer"
               >
-                {isActive && (
-                  <span
-                    ref={progressBarRef}
-                    className="absolute inset-0 rounded-full origin-left will-change-transform"
-                    style={{
-                      backgroundColor: '#DF4661',
-                      transform: 'scaleX(0)',
-                    }}
-                  />
-                )}
+                <span
+                  className="relative block overflow-hidden rounded-full transition-all duration-300 ease-in-out"
+                  style={{
+                    width: isActive ? '32px' : '8px',
+                    height: '8px',
+                    backgroundColor: isActive ? 'rgba(255,255,255,1)' : 'rgba(255,255,255,0.5)',
+                  }}
+                >
+                  {isActive && (
+                    <span
+                      ref={progressBarRef}
+                      className="absolute inset-0 rounded-full origin-left will-change-transform"
+                      style={{
+                        backgroundColor: '#DF4661',
+                        transform: 'scaleX(0)',
+                      }}
+                    />
+                  )}
+                </span>
               </button>
             );
           })}

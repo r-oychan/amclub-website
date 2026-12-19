@@ -394,5 +394,17 @@ export default {
     } catch (e) {
       strapi.log.error('[bootstrap] failed to register teamup cron', e);
     }
+    if (process.env.SITE_INDEXING_ALLOWED === 'true' && process.env.PUBLIC_SITE_URL) {
+      setTimeout(() => {
+        const discovery = strapi.service('api::crawler-settings.crawler-settings');
+        if (typeof discovery?.generate === 'function') {
+          Promise.all([
+            discovery.generate('llms'),
+            discovery.generate('sitemap'),
+            discovery.generate('llms-full'),
+          ]).catch((e: Error) => strapi.log.warn(`[bootstrap] discovery warm-up skipped: ${e.message}`));
+        }
+      }, 1500).unref();
+    }
   },
 };

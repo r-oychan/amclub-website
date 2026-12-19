@@ -228,6 +228,7 @@ export function truncateWords(value?: string, maxLength = 240): string {
 
 const escapeMarkdownChars = (value: string) => value.replace(/[\\`*_{}\[\]<>]/g, '\\$&');
 const markdown = (value: string) => escapeMarkdownChars(plainText(value));
+const mdUrl = (url: string) => url.replace(/\(/g, '%28').replace(/\)/g, '%29');
 const URL_TOKEN_RE = /(?:https?:\/\/|(?:mailto|tel):)[^\s<>()]*[^\s<>().,;:!?'"]/gi;
 const markdownWithUrls = (value: string): string => {
   const clean = plainText(value);
@@ -291,7 +292,7 @@ export function llms(
   if (summary) body.push(`> ${plainText(summary)}`);
   if (settings.llmsGuidance?.trim()) body.push(settings.llmsGuidance.trim());
   if (origin) {
-    body.push(`Full club reference (venues, hours, events, and FAQs): [llms-full.txt](<${origin}/llms-full.txt>)`);
+    body.push(`Full club reference (venues, hours, events, and FAQs): [llms-full.txt](${mdUrl(`${origin}/llms-full.txt`)})`);
   }
   for (const group of [...new Set(pages.map((page) => page.group))]) {
     const items = pages
@@ -299,7 +300,7 @@ export function llms(
       .map((page) => {
         const desc = truncateWords(page.description, 240);
         const suffix = desc && desc.toLowerCase() !== page.title.toLowerCase() ? `: ${markdown(desc)}` : '';
-        return `- [${markdown(page.title)}](<${page.url}>)${suffix}`;
+        return `- [${markdown(page.title)}](${mdUrl(page.url)})${suffix}`;
       })
       .join('\n');
     body.push(`## ${markdown(group)}\n\n${items}`);
@@ -324,7 +325,7 @@ export function llmsFull(ctx: LlmsFullContext): string {
   }
 
   const formatVenue = (v: DiscoveryVenueFact): string => {
-    const bullets: string[] = [`### [${markdown(v.name)}](<${v.url}>)`];
+    const bullets: string[] = [`### [${markdown(v.name)}](${mdUrl(v.url)})`];
     if (v.description) bullets.push(markdown(truncateWords(v.description, 420)));
     const meta: string[] = [];
     if (v.category) meta.push(`Category: ${markdown(v.category)}`);
@@ -344,7 +345,7 @@ export function llmsFull(ctx: LlmsFullContext): string {
 
   if (orderingSections?.length) {
     const renderedOrdering = orderingSections.map((sec) => {
-      const linesOut: string[] = [`### [${markdown(sec.heading)}](<${sec.url}>)`];
+      const linesOut: string[] = [`### [${markdown(sec.heading)}](${mdUrl(sec.url)})`];
       if (sec.description) linesOut.push(markdownWithUrls(truncateWords(sec.description, 420)));
       for (const item of sec.items) {
         const linkText = item.links
@@ -371,7 +372,7 @@ export function llmsFull(ctx: LlmsFullContext): string {
     const eventBlocks = upcomingEvents.map((ev) => {
       const details = [ev.date, ev.time, ev.location].filter(Boolean).map((s) => markdown(s!)).join(' | ');
       const desc = ev.description ? ` — ${markdown(truncateWords(ev.description, 260))}` : '';
-      return `- [${markdown(ev.title)}](<${ev.url}>)${details ? ` (${details})` : ''}${desc}`;
+      return `- [${markdown(ev.title)}](${mdUrl(ev.url)})${details ? ` (${details})` : ''}${desc}`;
     });
     sections.push(`## Upcoming Club Events\n\n${eventBlocks.join('\n')}`);
   }
@@ -394,7 +395,7 @@ export function llmsFull(ctx: LlmsFullContext): string {
       .map((page) => {
         const desc = truncateWords(page.description, 240);
         const suffix = desc && desc.toLowerCase() !== page.title.toLowerCase() ? `: ${markdown(desc)}` : '';
-        return `- [${markdown(page.title)}](<${page.url}>)${suffix}`;
+        return `- [${markdown(page.title)}](${mdUrl(page.url)})${suffix}`;
       })
       .join('\n');
     sections.push(`## Page Index — ${markdown(group)}\n\n${items}`);
