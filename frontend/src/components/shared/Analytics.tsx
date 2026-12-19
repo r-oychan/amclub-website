@@ -80,27 +80,47 @@ function injectGtm(id: string): void {
   document.body.insertBefore(noscript, document.body.firstChild);
 }
 
-export function Analytics() {
+export function Analytics({ initialTagId }: { initialTagId?: string | null } = {}) {
   const location = useLocation();
   const [active, setActive] = useState<{ id: string; mode: Mode } | null>(null);
 
-  // Resolve the active Tag ID once (CMS first, env fallback).
+  // Resolve the active Tag ID once (server-supplied `initialTagId` first so SSR
+  // avoids a duplicate `/api/site-config` client fetch; CMS fetch in Vite SPA; env fallback).
   useEffect(() => {
     let cancelled = false;
-    fetchAPI<SiteConfig>('/site-config').then((cfg) => {
+    let idleTimerId = 0;
+
+    const activateId = (rawFromCms: string) => {
       if (cancelled) return;
-      const fromCms = (cfg?.googleTagId ?? cfg?.googleAnalyticsId ?? '').trim();
+      const fromCms = rawFromCms.trim();
       const id = modeFor(fromCms) ? fromCms : modeFor(ENV_ID) ? ENV_ID : '';
       const mode = modeFor(id);
       if (!id || !mode) return;
-      if (mode === 'gtm') injectGtm(id);
-      else injectGtag(id);
-      setActive({ id, mode });
+      // Defer third-party Google Tag script injection past critical hydration/paint.
+      idleTimerId = window.setTimeout(() => {
+        if (cancelled) return;
+        if (mode === 'gtm') injectGtm(id);
+        else injectGtag(id);
+        setActive({ id, mode });
+      }, 0);
+    };
+
+    if (initialTagId !== undefined) {
+      activateId(initialTagId ?? '');
+      return () => {
+        cancelled = true;
+        if (idleTimerId) window.clearTimeout(idleTimerId);
+      };
+    }
+
+    fetchAPI<SiteConfig>('/site-config').then((cfg) => {
+      activateId(cfg?.googleTagId ?? cfg?.googleAnalyticsId ?? '');
     });
     return () => {
       cancelled = true;
+      if (idleTimerId) window.clearTimeout(idleTimerId);
     };
-  }, []);
+  }, [initialTagId]);
 
   // Emit a page_view on first load (once active) and on every route change.
   // gtag fires the GA event directly; GTM gets a dataLayer push that a

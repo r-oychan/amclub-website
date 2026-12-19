@@ -104,15 +104,31 @@ function EventMarquee({ items }: { items: CardItem[] }) {
     }
 
     let raf = 0;
+    let inViewport = true;
+    let halfWidth = el.scrollWidth / 2;
     let last = performance.now();
+
+    const startLoop = () => {
+      if (raf || !inViewport) return;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    const stopLoop = () => {
+      if (!raf) return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
     const tick = (now: number) => {
+      raf = 0;
+      if (!inViewport) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       // Ease current speed toward the target (exponential smoothing → ease in/out).
       const k = 1 - Math.exp(-MARQUEE_EASE_RATE * dt);
       speedRef.current += (targetRef.current - speedRef.current) * k;
-      // Seamless wrap: content is duplicated, so one full set === half the width.
-      const half = el.scrollWidth / 2;
+      // Seamless wrap: content is duplicated, so one full set === halfWidth (cached via ResizeObserver).
+      const half = halfWidth;
       if (!draggingRef.current && Math.abs(speedRef.current) > 0.05) {
         // Cruising: integrate in the float accumulator and drive scrollLeft.
         posRef.current += speedRef.current * dt;
@@ -132,9 +148,34 @@ function EventMarquee({ items }: { items: CardItem[] }) {
       }
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            halfWidth = el.scrollWidth / 2;
+          })
+        : null;
+    const innerTrack = el.firstElementChild;
+    if (resizeObserver && innerTrack) resizeObserver.observe(innerTrack);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              inViewport = entries.some((entry) => entry.isIntersecting);
+              if (inViewport) startLoop();
+              else stopLoop();
+            },
+            { rootMargin: '150px 0px' },
+          )
+        : null;
+    intersectionObserver?.observe(el);
+    startLoop();
+
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     };
   }, []);
@@ -246,6 +287,8 @@ function EventCard({ item, anchorId }: { item: CardItem; anchorId?: string }) {
           <img
             src={item.image}
             alt={item.title ?? ''}
+            loading="lazy"
+            decoding="async"
             draggable={false}
             className="w-full aspect-[344/217] object-cover block"
           />
@@ -285,7 +328,7 @@ function DefaultCard({ item, variant, anchorId }: { item: CardItem; variant: str
     <div id={anchorId} className="rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-shadow flex flex-col">
       {item.image && (
         <div className="h-52 overflow-hidden">
-          <img src={item.image} alt={item.name ?? item.title ?? ''} className="w-full h-full object-cover" />
+          <img src={item.image} alt={item.name ?? item.title ?? ''} loading="lazy" decoding="async" className="w-full h-full object-cover" />
         </div>
       )}
       <div className="p-6 flex flex-col flex-1">

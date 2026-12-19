@@ -26,6 +26,10 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  // Defer decorative mega-menu thumbnail downloads until after initial LCP/idle
+  // or first header pointer/focus interaction so 1.1+ MB of hidden images never
+  // compete with the hero image on initial page load.
+  const [dropdownMediaReady, setDropdownMediaReady] = useState(false);
   const dropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const location = useLocation();
   const headerData = useHeaderData(initialData);
@@ -35,11 +39,39 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
   const rightItems = navItems.slice(4);
 
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 100);
+    let rafId = 0;
+    const updateScrolled = () => {
+      rafId = 0;
+      const next = window.scrollY > 100;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    const handler = () => {
+      if (!rafId) rafId = requestAnimationFrame(updateScrolled);
+    };
     window.addEventListener('scroll', handler, { passive: true });
-    handler();
-    return () => window.removeEventListener('scroll', handler);
+    updateScrolled();
+    return () => {
+      window.removeEventListener('scroll', handler);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  useEffect(() => {
+    if (dropdownMediaReady) return;
+    let timerId = 0;
+    const schedule = () => {
+      timerId = window.setTimeout(() => setDropdownMediaReady(true), 1800);
+    };
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
+    }
+    return () => {
+      window.removeEventListener('load', schedule);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [dropdownMediaReady]);
 
   useEffect(() => {
     // Reset UI state on navigation — intentional synchronous setState
@@ -118,11 +150,17 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
                   col.image ? (
                     <div key={ci} className="flex-shrink-0 w-48 h-full">
                       <NavLink href={col.imageLink ?? '#'} onClick={() => setActiveDropdown(null)}>
-                        <img
-                          src={col.image}
-                          alt=""
-                          className="w-48 h-full min-h-[200px] object-cover rounded-2xl hover:opacity-90 transition-opacity"
-                        />
+                        {dropdownMediaReady || isOpen ? (
+                          <img
+                            src={col.image}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="w-48 h-full min-h-[200px] object-cover rounded-2xl hover:opacity-90 transition-opacity"
+                          />
+                        ) : (
+                          <div className="w-48 h-full min-h-[200px] rounded-2xl bg-neutral-100" aria-hidden="true" />
+                        )}
                       </NavLink>
                     </div>
                   ) : (
@@ -149,6 +187,8 @@ export function Header({ initialData }: { initialData?: HeaderData } = {}) {
   return (
     <>
       <header
+        onPointerEnter={dropdownMediaReady ? undefined : () => setDropdownMediaReady(true)}
+        onFocusCapture={dropdownMediaReady ? undefined : () => setDropdownMediaReady(true)}
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-in-out 2xl:flex 2xl:justify-center ${
           scrolled ? '' : '2xl:pt-[60px] 2xl:px-6'
         }`}
