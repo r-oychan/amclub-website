@@ -57,7 +57,7 @@ interface ContentEntry {
   aboutSection?: { heading?: string; funFactIntro?: string };
   heritage?: { heading?: string; body?: string };
   visionMission?: { vision?: string; mission?: string };
-  intro?: { heading?: string; body?: string };
+  intro?: { heading?: string; body?: string } | string;
   locationContact?: { locationLevel?: string; phone?: string; email?: string };
   operatingHoursSections?: OperatingSection[];
   seo?: { metaTitle?: string; metaDescription?: string; canonicalURL?: string };
@@ -111,6 +111,7 @@ const SCALAR_CANDIDATES = [
   'longDescription',
   'subheading',
   'subtitle',
+  'intro',
   'introBody',
   'shortDescription',
   'excerpt',
@@ -140,6 +141,14 @@ const POPULATE_CANDIDATES = [
   'intro',
   'locationContact',
 ];
+
+const POPULATABLE_TYPES = new Set(['component', 'relation', 'media', 'dynamiczone']);
+
+function isPopulatableAttribute(attr: unknown): boolean {
+  if (!attr || typeof attr !== 'object') return false;
+  const type = (attr as { type?: string }).type;
+  return Boolean(type && POPULATABLE_TYPES.has(type));
+}
 
 const uid = (type: string) => `api::${type}.${type}` as UID.ContentType;
 
@@ -171,7 +180,7 @@ const descriptionOf = (entry: ContentEntry): string =>
     entry.hero?.subheading,
     entry.aboutSection?.funFactIntro,
     entry.aboutSection?.heading,
-    entry.intro?.body,
+    typeof entry.intro === 'string' ? entry.intro : entry.intro?.body,
     entry.heritage?.body,
     entry.visionMission?.mission,
     entry.shortBio,
@@ -216,13 +225,15 @@ export default factories.createCoreService('api::crawler-settings.crawler-settin
     return await Promise.all(
       SOURCES.map(async (source) => {
         const schema = strapi.contentTypes[uid(source.type)];
-        const attrs = schema?.attributes ?? {};
-        const fields = SCALAR_CANDIDATES.filter((field) => field === 'updatedAt' || field in attrs);
+        const attrs = (schema?.attributes ?? {}) as Record<string, unknown>;
+        const fields = SCALAR_CANDIDATES.filter(
+          (field) => field === 'updatedAt' || (field in attrs && !isPopulatableAttribute(attrs[field])),
+        );
         const populate: Record<string, unknown> = {};
         for (const p of POPULATE_CANDIDATES) {
-          if (p in attrs) populate[p] = true;
+          if (p in attrs && isPopulatableAttribute(attrs[p])) populate[p] = true;
         }
-        if ('operatingHoursSections' in attrs) {
+        if ('operatingHoursSections' in attrs && isPopulatableAttribute(attrs.operatingHoursSections)) {
           populate.operatingHoursSections = { populate: ['rows'] };
         }
         const read = strapi.documents(uid(source.type));
