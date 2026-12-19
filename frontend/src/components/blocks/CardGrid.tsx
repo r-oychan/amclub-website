@@ -106,11 +106,11 @@ function EventMarquee({ items }: { items: CardItem[] }) {
     let raf = 0;
     let inViewport = true;
     let halfWidth = el.scrollWidth / 2;
-    let last = performance.now();
+    let last: number | null = null;
 
     const startLoop = () => {
       if (raf || !inViewport) return;
-      last = performance.now();
+      last = null;
       raf = requestAnimationFrame(tick);
     };
     const stopLoop = () => {
@@ -122,7 +122,7 @@ function EventMarquee({ items }: { items: CardItem[] }) {
     const tick = (now: number) => {
       raf = 0;
       if (!inViewport) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
       last = now;
       // Ease current speed toward the target (exponential smoothing → ease in/out).
       const k = 1 - Math.exp(-MARQUEE_EASE_RATE * dt);

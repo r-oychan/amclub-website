@@ -54,12 +54,12 @@ export function HeroCarousel({
   const rafRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const setBarFraction = (fraction: number) => {
+  const setBarFraction = useCallback((fraction: number) => {
     const bar = progressBarRef.current;
     if (!bar) return;
     const clamped = Math.max(0, Math.min(1, fraction));
     bar.style.transform = `scaleX(${clamped.toFixed(4)})`;
-  };
+  }, []);
 
   const goTo = (index: number) => {
     const next = ((index % slides.length) + slides.length) % slides.length;
@@ -137,9 +137,10 @@ export function HeroCarousel({
       rafRef.current = requestAnimationFrame(tick);
       // Slide advance is handled by <video onEnded> below.
     } else {
-      const start = performance.now();
-      const tick = () => {
-        const elapsed = performance.now() - start;
+      let start: number | null = null;
+      const tick = (now: number) => {
+        if (start === null) start = now;
+        const elapsed = now - start;
         setBarFraction(elapsed / autoPlayInterval);
         rafRef.current = requestAnimationFrame(tick);
       };
@@ -160,7 +161,7 @@ export function HeroCarousel({
         rafRef.current = null;
       }
     };
-  }, [current, currentIsVideo, slides.length, autoPlayInterval]);
+  }, [current, currentIsVideo, slides.length, autoPlayInterval, setBarFraction]);
 
   const handleVideoEnded = (i: number) => {
     if (i !== current) return;
