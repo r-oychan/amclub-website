@@ -6,7 +6,7 @@
  * — the registry shape here is intentionally compatible.
  */
 
-type RendererFn = (attrs: Record<string, unknown>) => string;
+type RendererFn = (attrs: Record<string, unknown>, publicUrl?: string) => string;
 
 interface LinkAttrs {
   label?: string;
@@ -14,14 +14,28 @@ interface LinkAttrs {
   caption?: string;
 }
 
-const linkLine = (link: LinkAttrs | undefined | null): string => {
+const resolveHref = (href: string | undefined, publicUrl?: string): string | undefined => {
+  const raw = href?.trim();
+  if (!raw) return undefined;
+  if (publicUrl && raw.startsWith('/') && !raw.startsWith('//')) {
+    try {
+      return new URL(raw, publicUrl).href;
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+};
+
+const linkLine = (link: LinkAttrs | undefined | null, publicUrl?: string): string => {
   if (!link?.label) return '';
-  if (link.href) return `- ${link.label} → ${link.href}`;
+  const resolved = resolveHref(link.href, publicUrl);
+  if (resolved) return `- ${link.label} → ${resolved}`;
   return `- ${link.label}`;
 };
 
-const linksList = (links: LinkAttrs[] | undefined | null): string =>
-  (links ?? []).map(linkLine).filter(Boolean).join('\n');
+const linksList = (links: LinkAttrs[] | undefined | null, publicUrl?: string): string =>
+  (links ?? []).map((l) => linkLine(l, publicUrl)).filter(Boolean).join('\n');
 
 const heading = (text: string | undefined | null, level = 2): string =>
   text ? `${'#'.repeat(level)} ${text}\n` : '';
@@ -48,12 +62,13 @@ const decodeEntities = (s: string): string =>
     .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, name: string) => HTML_ENTITIES[name.toLowerCase()] ?? m);
 
-export const htmlToMarkdown = (html: string): string => {
+export const htmlToMarkdown = (html: string, publicUrl?: string): string => {
   let s = html;
   s = s.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '');
   s = s.replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, label: string) => {
+    const resolved = resolveHref(href, publicUrl) ?? href;
     const text = decodeEntities(label.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
-    return text ? `[${text}](${href})` : href;
+    return text ? `[${text}](${resolved})` : resolved;
   });
   s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, lvl: string, text: string) => {
     const depth = Math.min(Number(lvl) + 1, 6);
@@ -71,12 +86,12 @@ export const htmlToMarkdown = (html: string): string => {
   return s.trim();
 };
 
-const renderHtmlBlock: RendererFn = (a) =>
-  typeof a.html === 'string' && a.html.trim() ? htmlToMarkdown(a.html) : '';
+const renderHtmlBlock: RendererFn = (a, publicUrl) =>
+  typeof a.html === 'string' && a.html.trim() ? htmlToMarkdown(a.html, publicUrl) : '';
 
 // ── Specific renderers ───────────────────────────────────────────────
 
-const renderHero: RendererFn = (a) => {
+const renderHero: RendererFn = (a, publicUrl) => {
   const slides = a.slides as Array<Record<string, unknown>> | undefined;
   if (slides && slides.length > 0) {
     const lines: string[] = [];
@@ -85,7 +100,7 @@ const renderHero: RendererFn = (a) => {
       if (s.title) lines.push(String(s.title));
       if (s.subtitle) lines.push(String(s.subtitle));
       const cta = s.cta as LinkAttrs | undefined;
-      const c = linkLine(cta);
+      const c = linkLine(cta, publicUrl);
       if (c) lines.push(c);
     });
     return lines.join('\n\n');
@@ -93,18 +108,18 @@ const renderHero: RendererFn = (a) => {
   return [
     para(a.heading as string | undefined),
     para(a.subheading as string | undefined),
-    linkLine(a.cta as LinkAttrs | undefined),
+    linkLine(a.cta as LinkAttrs | undefined, publicUrl),
   ].filter(Boolean).join('\n');
 };
 
-const renderTextBlock: RendererFn = (a) =>
+const renderTextBlock: RendererFn = (a, publicUrl) =>
   [
     heading(a.heading as string | undefined, 3),
     para(a.body as string | undefined),
-    linkLine(a.cta as LinkAttrs | undefined),
+    linkLine(a.cta as LinkAttrs | undefined, publicUrl),
   ].filter(Boolean).join('\n');
 
-const renderAboutSection: RendererFn = (a) => {
+const renderAboutSection: RendererFn = (a, publicUrl) => {
   const stats = (a.stats as Array<{ label?: string; value?: string }> | undefined) ?? [];
   const lines: string[] = [];
   if (a.heading) lines.push(heading(a.heading as string, 3));
@@ -114,29 +129,33 @@ const renderAboutSection: RendererFn = (a) => {
   }
   if (a.funFactIntro) lines.push(`**${a.funFactIntro}**`);
   if (a.funFactBody) lines.push(String(a.funFactBody));
-  const cta = linkLine(a.cta as LinkAttrs | undefined);
+  const cta = linkLine(a.cta as LinkAttrs | undefined, publicUrl);
   if (cta) lines.push(cta);
   return lines.filter(Boolean).join('\n\n');
 };
 
-const renderCardGrid: RendererFn = (a) => {
+const renderCardGrid: RendererFn = (a, publicUrl) => {
   const cards = (a.cards as Array<{ heading?: string; description?: string; cta?: LinkAttrs }> | undefined) ?? [];
   const lines: string[] = [];
   if (a.heading) lines.push(heading(a.heading as string, 3));
   if (a.subheading) lines.push(para(a.subheading as string));
-  cards.forEach((c) => {
-    if (c.heading) lines.push(`**${c.heading}**`);
-    if (c.description) lines.push(String(c.description));
-    const cl = linkLine(c.cta);
-    if (cl) lines.push(cl);
-    lines.push('');
-  });
-  const cta = linkLine(a.cta as LinkAttrs | undefined);
+  const cardBlocks = cards
+    .map((c) => {
+      const itemLines: string[] = [];
+      if (c.heading) itemLines.push(`**${c.heading}**`);
+      if (c.description) itemLines.push(String(c.description));
+      const cl = linkLine(c.cta, publicUrl);
+      if (cl) itemLines.push(cl);
+      return itemLines.join('\n');
+    })
+    .filter(Boolean);
+  if (cardBlocks.length > 0) lines.push(cardBlocks.join('\n\n'));
+  const cta = linkLine(a.cta as LinkAttrs | undefined, publicUrl);
   if (cta) lines.push(cta);
   return lines.filter(Boolean).join('\n');
 };
 
-const renderFeatureGrid: RendererFn = (a) => {
+const renderFeatureGrid: RendererFn = (a, publicUrl) => {
   const features = (a.features as Array<{ heading?: string; description?: string; cta?: LinkAttrs }> | undefined) ?? [];
   const listItems = a.listItems as string[] | undefined;
   const lines: string[] = [];
@@ -146,23 +165,27 @@ const renderFeatureGrid: RendererFn = (a) => {
   if (listItems && Array.isArray(listItems)) {
     lines.push(bulleted(listItems.map(String)));
   }
-  features.forEach((f) => {
-    if (f.heading) lines.push(`**${f.heading}**`);
-    if (f.description) lines.push(String(f.description));
-    const cl = linkLine(f.cta);
-    if (cl) lines.push(cl);
-    lines.push('');
-  });
-  const cta = linkLine(a.cta as LinkAttrs | undefined);
+  const featureBlocks = features
+    .map((f) => {
+      const itemLines: string[] = [];
+      if (f.heading) itemLines.push(`**${f.heading}**`);
+      if (f.description) itemLines.push(String(f.description));
+      const cl = linkLine(f.cta, publicUrl);
+      if (cl) itemLines.push(cl);
+      return itemLines.join('\n');
+    })
+    .filter(Boolean);
+  if (featureBlocks.length > 0) lines.push(featureBlocks.join('\n\n'));
+  const cta = linkLine(a.cta as LinkAttrs | undefined, publicUrl);
   if (cta) lines.push(cta);
   return lines.filter(Boolean).join('\n');
 };
 
-const renderCtaBanner: RendererFn = (a) =>
+const renderCtaBanner: RendererFn = (a, publicUrl) =>
   [
     heading(a.heading as string | undefined, 3),
-    para(a.body as string | undefined),
-    linksList(a.ctas as LinkAttrs[] | undefined),
+    para((a.body ?? a.description) as string | undefined),
+    linksList(a.ctas as LinkAttrs[] | undefined, publicUrl),
   ].filter(Boolean).join('\n');
 
 const renderFaqSection: RendererFn = (a) => {
@@ -250,7 +273,7 @@ const SKIP_FIELDS = new Set([
   'cuisineIconSlug',
 ]);
 
-const renderGeneric: RendererFn = (a) => {
+const renderGeneric: RendererFn = (a, publicUrl) => {
   const lines: string[] = [];
   if (a.heading) lines.push(heading(a.heading as string, 3));
   if (a.label && a.label !== a.heading) lines.push(`*${a.label as string}*`);
@@ -265,7 +288,7 @@ const renderGeneric: RendererFn = (a) => {
       // shared.link[] (e.g. governance.links, misc ctas) — emit the labels +
       // hrefs so the chatbot can hand back the URL, even when the host
       // component has no dedicated renderer.
-      const list = linksList(value as LinkAttrs[]);
+      const list = linksList(value as LinkAttrs[], publicUrl);
       if (list) lines.push(list);
     }
   }
@@ -353,9 +376,9 @@ const registry: Record<string, RendererFn> = {
   'shared.html-block': renderHtmlBlock,
 };
 
-export function renderBlock(componentName: string, attrs: Record<string, unknown>): string {
+export function renderBlock(componentName: string, attrs: Record<string, unknown>, publicUrl?: string): string {
   const fn = registry[componentName] ?? renderGeneric;
-  return fn(attrs);
+  return fn(attrs, publicUrl);
 }
 
 export function listRegisteredBlocks(): string[] {

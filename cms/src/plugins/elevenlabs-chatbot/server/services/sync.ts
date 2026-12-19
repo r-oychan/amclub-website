@@ -18,7 +18,7 @@ import {
   readRuntimeSettings,
 } from '../utils';
 import { buildDeepPopulate } from './populate';
-import { renderEntryMarkdown } from './markdown';
+import { renderEntryMarkdown, slugifyAnchor } from './markdown';
 import { harvestFiles, type HarvestedFile } from './harvest';
 import { ELEVENLABS_MAX_FILE_BYTES, extractPdfText, isPdf } from './pdf-text';
 
@@ -472,9 +472,15 @@ const COLLECTION_ROUTES: Record<string, (slug: string) => string> = {
   'event-space': (s) => `/event-spaces/${s}`,
   'fitness-facility': (s) => `/fitness/${s}`,
   'kids-experience': (s) => `/kids/${s}`,
-  'dining-promotion': () => '/dining/dining-promotion',
+  'dining-promotion': (s) => {
+    const anchor = slugifyAnchor(s);
+    return anchor ? `/dining/dining-promotion#promo-${anchor}` : '/dining/dining-promotion';
+  },
   'gallery-album': () => '/home-sub/gallery',
-  'faq-item': () => '/faq',
+  'faq-item': (s) => {
+    const anchor = slugifyAnchor(s);
+    return anchor ? `/faq#${anchor}` : '/faq';
+  },
   'committee-member': () => '/about',
   testimonial: () => '/home',
 };
@@ -492,13 +498,18 @@ const SINGLETON_ROUTES: Record<string, string> = {
 };
 
 function buildPublicUrl(strapi: Strapi, uid: string, entry: Record<string, unknown>): string {
-  const base = getSiteUrl(strapi as never);
+  const base = getSiteUrl(strapi as never).replace(/\/$/, '');
   const slug = entry.slug as string | undefined;
   const short = uid.replace(/^api::/, '').split('.')[0];
   if (SINGLETON_ROUTES[short]) return `${base}${SINGLETON_ROUTES[short]}`;
   if (uid.endsWith('-page.' + uid.split('.').pop())) return `${base}/${short.replace(/-page$/, '')}`;
+  if (short === 'faq-item') {
+    const anchor = slugifyAnchor(slug || (entry.question as string | undefined));
+    return anchor ? `${base}/faq#${anchor}` : `${base}/faq`;
+  }
   const route = COLLECTION_ROUTES[short];
   if (route && slug) return `${base}${route(slug)}`;
+  if (route) return `${base}${route('')}`;
   if (slug) return `${base}/${short}/${slug}`;
   return `${base}/${short}`;
 }
