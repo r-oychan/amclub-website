@@ -29,9 +29,10 @@ export function TestimonialSlider({
   useEffect(() => {
     if (videosReady) return;
     const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setVideosReady(true);
-      return;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const id = window.setTimeout(() => setVideosReady(true), 0);
+      return () => window.clearTimeout(id);
     }
     const obs = new IntersectionObserver(
       (entries) => {
