@@ -15,6 +15,19 @@
 
 const upstream = require('strapi-provider-upload-azure-storage');
 
+const SAFE_SEGMENT_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function sanitizeSubPath(rawPath) {
+  if (!rawPath) return '';
+  const segments = String(rawPath)
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (segments.length === 0 || segments.length > 8) return '';
+  if (!segments.every((seg) => SAFE_SEGMENT_RE.test(seg))) return '';
+  return segments.join('/');
+}
+
 function joinPath(...parts) {
   return parts
     .filter(Boolean)
@@ -24,8 +37,9 @@ function joinPath(...parts) {
 }
 
 function providerForFile(config, file) {
-  const effectivePath = file && file.path
-    ? joinPath(config.defaultPath, file.path)
+  const safeSubPath = file && file.path ? sanitizeSubPath(file.path) : '';
+  const effectivePath = safeSubPath
+    ? joinPath(config.defaultPath, safeSubPath)
     : config.defaultPath;
   return upstream.init({ ...config, defaultPath: effectivePath });
 }

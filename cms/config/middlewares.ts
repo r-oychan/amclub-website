@@ -26,6 +26,29 @@ const CDN_HOST = (() => {
 const IMG_HOSTS = ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', STORAGE_HOST, CDN_HOST].filter(Boolean);
 const MEDIA_HOSTS = ["'self'", 'data:', 'blob:', STORAGE_HOST, CDN_HOST].filter(Boolean);
 
+const CORS_ORIGINS = (() => {
+  const isProd = process.env.NODE_ENV === 'production';
+  const origins = new Set<string>();
+  const siteUrl = process.env.PUBLIC_SITE_URL || process.env.STORAGE_CDN_URL;
+  if (siteUrl) {
+    try {
+      const u = new URL(siteUrl);
+      origins.add(u.origin);
+      if (u.hostname === 'amclub.org.sg') {
+        origins.add(`${u.protocol}//www.amclub.org.sg`);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+  if (!isProd || origins.size === 0) {
+    origins.add('http://localhost:5173');
+    origins.add('http://localhost:3000');
+    origins.add('http://localhost:1337');
+  }
+  return [...origins];
+})();
+
 const config: Core.Config.Middlewares = [
   'strapi::logger',
   'strapi::errors',
@@ -50,25 +73,19 @@ const config: Core.Config.Middlewares = [
   {
     name: 'strapi::cors',
     config: {
-      origin: ['http://localhost:5173', 'http://localhost:1337'],
+      origin: CORS_ORIGINS,
     },
   },
-  'strapi::poweredBy',
   'strapi::query',
   'strapi::body',
-  // Override default `secure: process.env.NODE_ENV === 'production'`. The
-  // strapi-plugin-sso OAuth flow writes to ctx.session (codeVerifier, state)
-  // and then triggers a session cookie flush. Koa refuses to set Secure-flag
-  // cookies when ctx.secure is false, and ctx.secure depends on the
-  // X-Forwarded-Proto chain (Azure ingress → nginx → Strapi) being trusted
-  // end-to-end. Forcing secure: false bypasses the chain — the cookie is
-  // still httpOnly + signed, and HTTPS is enforced by Azure at the public
-  // edge for amclub.org.sg / dev.amclub.org.sg / uat.amclub.org.sg
-  // regardless.
+  // Enforce Secure + HttpOnly + SameSite=Lax on Strapi OAuth session cookies in
+  // production. config/server.ts enables `proxy: true` and nginx forwards
+  // X-Forwarded-Proto from the Azure HTTPS ingress so Koa recognizes TLS.
   {
     name: 'strapi::session',
     config: {
-      secure: false,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
     },
   },
