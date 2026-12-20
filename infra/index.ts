@@ -143,22 +143,43 @@ const dbServer = new azure.dbforpostgresql.Server(`${projectName}-pg`, {
   },
 });
 
-// Enforce TLS 1.2+ on PostgreSQL connections via dynamic server parameters.
-new azure.dbforpostgresql.Configuration(`${projectName}-pg-require-tls`, {
+const database = new azure.dbforpostgresql.Database(`${projectName}-db`, {
+  databaseName: projectName,
   resourceGroupName: rg.name,
   serverName: dbServer.name,
-  configurationName: 'require_secure_transport',
-  source: 'user-override',
-  value: 'ON',
+  charset: 'UTF8',
+  collation: 'en_US.utf8',
 });
 
-new azure.dbforpostgresql.Configuration(`${projectName}-pg-min-tls`, {
-  resourceGroupName: rg.name,
-  serverName: dbServer.name,
-  configurationName: 'ssl_min_protocol_version',
-  source: 'user-override',
-  value: 'TLSv1.2',
-});
+// Enforce TLS 1.2+ on PostgreSQL connections via dynamic server parameters.
+// Azure PostgreSQL Flexible Server rejects concurrent ARM mutations on the same
+// server (`Code="ServerIsBusy"`), so serialize all child Configuration and
+// FirewallRule resources via `dependsOn`.
+const pgRequireTls = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-require-tls`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'require_secure_transport',
+    source: 'user-override',
+    value: 'ON',
+  },
+  { dependsOn: [database] },
+);
+
+const pgMinTls = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-min-tls`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'ssl_min_protocol_version',
+    source: 'user-override',
+    value: 'TLSv1.2',
+  },
+  { dependsOn: [pgRequireTls] },
+);
+
+let lastPgControlOp: pulumi.Resource = pgMinTls;
 
 // Restrict PostgreSQL firewall to ONLY this Container App Environment's outbound
 // egress IPs (resolved via `az containerapp show` in deploy.yml). Falls back to
@@ -175,31 +196,31 @@ const appOutboundIps = [
 if (appOutboundIps.length > 0) {
   for (const ip of appOutboundIps) {
     const safeSuffix = ip.replace(/\./g, '-');
-    new azure.dbforpostgresql.FirewallRule(`${projectName}-pg-ca-${safeSuffix}`, {
-      firewallRuleName: `allow-ca-${safeSuffix}`,
-      resourceGroupName: rg.name,
-      serverName: dbServer.name,
-      startIpAddress: ip,
-      endIpAddress: ip,
-    });
+    lastPgControlOp = new azure.dbforpostgresql.FirewallRule(
+      `${projectName}-pg-ca-${safeSuffix}`,
+      {
+        firewallRuleName: `allow-ca-${safeSuffix}`,
+        resourceGroupName: rg.name,
+        serverName: dbServer.name,
+        startIpAddress: ip,
+        endIpAddress: ip,
+      },
+      { dependsOn: [lastPgControlOp] },
+    );
   }
 } else {
-  new azure.dbforpostgresql.FirewallRule(`${projectName}-pg-allow-azure`, {
-    firewallRuleName: 'allow-azure',
-    resourceGroupName: rg.name,
-    serverName: dbServer.name,
-    startIpAddress: '0.0.0.0',
-    endIpAddress: '0.0.0.0',
-  });
+  lastPgControlOp = new azure.dbforpostgresql.FirewallRule(
+    `${projectName}-pg-allow-azure`,
+    {
+      firewallRuleName: 'allow-azure',
+      resourceGroupName: rg.name,
+      serverName: dbServer.name,
+      startIpAddress: '0.0.0.0',
+      endIpAddress: '0.0.0.0',
+    },
+    { dependsOn: [lastPgControlOp] },
+  );
 }
-
-const database = new azure.dbforpostgresql.Database(`${projectName}-db`, {
-  databaseName: projectName,
-  resourceGroupName: rg.name,
-  serverName: dbServer.name,
-  charset: 'UTF8',
-  collation: 'en_US.utf8',
-});
 
 // ── Storage Account (Azure Files for uploads + Blob for media) ──
 // Storage account names must be globally unique lowercase alphanumeric,
@@ -538,7 +559,7 @@ const app = new azure.app.ContainerApp(`${projectName}-app`, {
       },
     ],
   },
-});
+}, { dependsOn: [lastPgControlOp] });
 
 
 // ── Outputs ──────────────────────────────────────────────────
