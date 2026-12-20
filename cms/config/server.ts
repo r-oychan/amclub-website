@@ -11,12 +11,14 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server =>
   cron: { enabled: env.bool('CRON_ENABLED', true) },
   // We sit behind nginx (in the all-in-one Azure Container App image), which
   // terminates TLS at the Azure ingress and forwards to Strapi over HTTP on
-  // 127.0.0.1:1337. Without `proxy: true`, Koa sees req.secure === false and
-  // refuses to issue cookies with the Secure flag — breaking the OAuth flow
-  // for strapi-plugin-sso ("Error: Cannot send secure cookie over unencrypted
-  // connection"). `proxy: true` makes Koa honor X-Forwarded-Proto, which
-  // nginx is already setting (see infra/docker/nginx.conf).
-  proxy: env.bool('IS_PROXIED', true),
+  // 127.0.0.1:1337. In Strapi v5, Koa proxy trust is configured at
+  // `server.proxy.koa` (NOT v4's top-level boolean `proxy: true`, which Strapi
+  // v5 silently ignores). Enabling `proxy: { koa: true }` makes Koa honor
+  // X-Forwarded-Proto / X-Forwarded-For so `ctx.secure === true` and Secure
+  // OAuth session cookies (`strapi-plugin-sso`) work over HTTPS.
+  proxy: {
+    koa: env.bool('IS_PROXIED', true),
+  },
 });
 
 export default config;
