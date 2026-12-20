@@ -18,12 +18,31 @@ type Mode = 'text' | 'voice';
 const LINKIFY_PATTERN =
   /\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
 
+function sanitizeChatHref(rawHref: string): string | null {
+  const trimmed = rawHref.trim();
+  if (!trimmed) return null;
+  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#')) {
+    return trimmed;
+  }
+  try {
+    const u = new URL(trimmed);
+    if (['https:', 'http:', 'mailto:', 'tel:'].includes(u.protocol) && !u.username && !u.password) {
+      return u.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function MessageLink({ href, label, onUser }: { href: string; label: string; onUser: boolean }) {
-  const isMailto = href.startsWith('mailto:');
-  const external = !isMailto && !href.startsWith('/');
+  const safeHref = sanitizeChatHref(href);
+  if (!safeHref) return <span>{label}</span>;
+  const isMailto = safeHref.startsWith('mailto:') || safeHref.startsWith('tel:');
+  const external = !isMailto && !safeHref.startsWith('/') && !safeHref.startsWith('#');
   return (
     <a
-      href={href}
+      href={safeHref}
       target={external ? '_blank' : undefined}
       rel={external ? 'noopener noreferrer' : undefined}
       className={`underline underline-offset-2 break-all hover:no-underline ${

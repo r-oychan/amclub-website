@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import { fetchAPI } from '../lib/api';
 import { createSlugger } from '../lib/anchor';
 import { isHardLink } from '../lib/links';
@@ -295,7 +296,7 @@ function SupplementaryCardView({ card, anchorId }: { card: SupplementaryCard; an
         <div className="text-text-dark flex flex-col" style={{ fontSize: '14.4px', lineHeight: '21.6px', gap: '12px' }}>
           <ReactMarkdown
             remarkPlugins={[remarkBreaks]}
-            rehypePlugins={[rehypeRaw]}
+            rehypePlugins={[rehypeRaw, rehypeSanitize]}
             components={{
               p: ({ children }) => <p>{children}</p>,
               strong: ({ children }) => <strong className="text-primary">{children}</strong>,
