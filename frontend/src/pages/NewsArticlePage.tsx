@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
+import ReactMarkdown from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { createSlugger, slugifyAnchor } from '../lib/anchor';
 import { fetchAPI, STRAPI_URL } from '../lib/api';
 import { DetailHeroBanner } from '../components/detail/DetailHeroBanner';
@@ -26,6 +29,25 @@ const mediaUrl = (m?: StrapiMedia | null): string | undefined => {
   if (!m?.url) return undefined;
   if (/^https?:/i.test(m.url)) return m.url;
   return `${STRAPI_URL}${m.url}`;
+};
+
+const ARTICLE_SANITIZE_SCHEMA = {
+  ...defaultSchema,
+  clobberPrefix: '',
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []),
+    'figure',
+    'figcaption',
+    'u',
+  ],
+  attributes: {
+    ...defaultSchema.attributes,
+    '*': [...(defaultSchema.attributes?.['*'] ?? []), 'className', 'id', 'data*'],
+    a: [...(defaultSchema.attributes?.a ?? []), 'href', 'title', 'target', 'rel'],
+    img: [...(defaultSchema.attributes?.img ?? []), 'src', 'alt', 'title', 'width', 'height', 'loading', 'decoding'],
+    td: [...(defaultSchema.attributes?.td ?? []), 'colSpan', 'rowSpan'],
+    th: [...(defaultSchema.attributes?.th ?? []), 'colSpan', 'rowSpan'],
+  },
 };
 
 const injectHeadingAnchors = (rawHtml: string): string => {
@@ -127,10 +149,11 @@ export default function NewsArticlePage({ initialData }: { initialData?: NewsArt
           </header>
 
           {html ? (
-            <div
-              className="article-html"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
+            <div className="article-html">
+              <ReactMarkdown rehypePlugins={[rehypeRaw, [rehypeSanitize, ARTICLE_SANITIZE_SCHEMA]]}>
+                {html}
+              </ReactMarkdown>
+            </div>
           ) : (
             <p className="text-text-dark/70">No content yet.</p>
           )}

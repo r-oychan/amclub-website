@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { StrapiHomePage, StrapiEvent } from '../../frontend/src/lib/home-types';
 import type { StrapiHeader } from '../../frontend/src/hooks/useHeaderData';
 import type { StrapiFooter } from '../../frontend/src/hooks/useFooterData';
@@ -49,11 +49,26 @@ async function fetchSiteDataUncached(preview?: ReturnType<typeof resolvePreview>
   return { header, footer, config };
 }
 
+function safeStringEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.byteLength === bufB.byteLength && timingSafeEqual(bufA, bufB);
+}
+
+export function derivePreviewUrlTicket(rawToken: string): string {
+  return createHmac('sha256', rawToken).update('amclub-preview-url-v1').digest('hex');
+}
+
 export function resolvePreview(token?: string, requestedStatus?: string) {
   const expected = process.env.PREVIEW_TOKEN;
-  const valid = Boolean(token && expected && Buffer.byteLength(token) === Buffer.byteLength(expected) && timingSafeEqual(Buffer.from(token), Buffer.from(expected)));
+  const expectedTicket = expected ? derivePreviewUrlTicket(expected) : '';
+  const valid = Boolean(
+    token &&
+      expected &&
+      (safeStringEquals(token, expectedTicket) || safeStringEquals(token, expected)),
+  );
   if (token && !valid) throw new Error('Invalid CMS preview token');
-  const preview = valid ? { token: token!, status: requestedStatus === 'published' ? 'published' : 'draft' } : undefined;
+  const preview = valid ? { token: expected!, status: requestedStatus === 'published' ? 'published' : 'draft' } : undefined;
   return preview;
 }
 

@@ -93,6 +93,7 @@ const registry = new azure.containerregistry.Registry(`${projectName}acr`, {
   location: rg.location,
   sku: { name: 'Basic' },
   adminUserEnabled: true,
+  anonymousPullEnabled: false,
 });
 
 const registryCreds = pulumi
@@ -142,14 +143,55 @@ const dbServer = new azure.dbforpostgresql.Server(`${projectName}-pg`, {
   },
 });
 
-// Allow Azure services to access PostgreSQL
-new azure.dbforpostgresql.FirewallRule(`${projectName}-pg-allow-azure`, {
-  firewallRuleName: 'allow-azure',
+// Enforce TLS 1.2+ on PostgreSQL connections via dynamic server parameters.
+new azure.dbforpostgresql.Configuration(`${projectName}-pg-require-tls`, {
   resourceGroupName: rg.name,
   serverName: dbServer.name,
-  startIpAddress: '0.0.0.0',
-  endIpAddress: '0.0.0.0',
+  configurationName: 'require_secure_transport',
+  source: 'user-override',
+  value: 'ON',
 });
+
+new azure.dbforpostgresql.Configuration(`${projectName}-pg-min-tls`, {
+  resourceGroupName: rg.name,
+  serverName: dbServer.name,
+  configurationName: 'ssl_min_protocol_version',
+  source: 'user-override',
+  value: 'TLSv1.2',
+});
+
+// Restrict PostgreSQL firewall to ONLY this Container App Environment's outbound
+// egress IPs (resolved via `az containerapp show` in deploy.yml). Falls back to
+// 0.0.0.0 only on first-time stack bootstrap before the Container App exists.
+const appOutboundIps = [
+  ...new Set(
+    (process.env.APP_OUTBOUND_IPS ?? '')
+      .split(',')
+      .map((ip) => ip.trim())
+      .filter((ip) => /^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(ip)),
+  ),
+].sort();
+
+if (appOutboundIps.length > 0) {
+  for (const ip of appOutboundIps) {
+    const safeSuffix = ip.replace(/\./g, '-');
+    new azure.dbforpostgresql.FirewallRule(`${projectName}-pg-ca-${safeSuffix}`, {
+      firewallRuleName: `allow-ca-${safeSuffix}`,
+      resourceGroupName: rg.name,
+      serverName: dbServer.name,
+      startIpAddress: ip,
+      endIpAddress: ip,
+    });
+  }
+} else {
+  new azure.dbforpostgresql.FirewallRule(`${projectName}-pg-allow-azure`, {
+    firewallRuleName: 'allow-azure',
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    startIpAddress: '0.0.0.0',
+    endIpAddress: '0.0.0.0',
+  });
+}
 
 const database = new azure.dbforpostgresql.Database(`${projectName}-db`, {
   databaseName: projectName,
@@ -168,6 +210,9 @@ const storage = new azure.storage.StorageAccount(`${projectName}data`, {
   location: rg.location,
   sku: { name: azure.storage.SkuName.Standard_LRS },
   kind: azure.storage.Kind.StorageV2,
+  enableHttpsTrafficOnly: true,
+  minimumTlsVersion: azure.storage.MinimumTlsVersion.TLS1_2,
+  allowCrossTenantReplication: false,
   // Required so the media BlobContainer below can be created with
   // publicAccess: Blob — Azure's default for new accounts blocks this.
   allowBlobPublicAccess: true,
@@ -190,11 +235,12 @@ const mediaContainer = new azure.storage.BlobContainer(`${projectName}-media`, {
   publicAccess: azure.storage.PublicAccess.Blob,
 });
 
-// CORS on the blob service so Strapi admin's media-library can render
-// thumbnails (its <img> tags carry crossorigin="anonymous"). Blobs are
-// already publicly readable; this just teaches Azure to emit the CORS
-// headers the browser requires for cross-origin <img> loads, canvas, and
-// fetch. Wildcard origin is safe here — there is no auth on these blobs.
+// CORS on the blob service restricted to this environment's site origin(s) so
+// Strapi admin's media-library can render thumbnails with crossorigin="anonymous".
+const allowedBlobCorsOrigins = [
+  publicSiteUrl,
+  ...(stack === 'prod' ? ['https://www.amclub.org.sg'] : []),
+];
 new azure.storage.BlobServiceProperties(`${projectName}-blob-cors`, {
   accountName: storage.name,
   resourceGroupName: rg.name,
@@ -202,10 +248,10 @@ new azure.storage.BlobServiceProperties(`${projectName}-blob-cors`, {
   cors: {
     corsRules: [
       {
-        allowedOrigins: ['*'],
+        allowedOrigins: allowedBlobCorsOrigins,
         allowedMethods: ['GET', 'HEAD', 'OPTIONS'],
-        allowedHeaders: ['*'],
-        exposedHeaders: ['*'],
+        allowedHeaders: ['Origin', 'Accept', 'Range', 'If-None-Match', 'If-Modified-Since'],
+        exposedHeaders: ['Content-Length', 'Content-Range', 'Content-Type', 'ETag', 'Last-Modified'],
         maxAgeInSeconds: 3600,
       },
     ],
@@ -367,6 +413,7 @@ const app = new azure.app.ContainerApp(`${projectName}-app`, {
   configuration: {
     ingress: {
       external: true,
+      allowInsecure: false,
       targetPort: 80,
       transport: azure.app.IngressTransportMethod.Auto,
       ...(customDomains ? { customDomains } : {}),
@@ -417,6 +464,7 @@ const app = new azure.app.ContainerApp(`${projectName}-app`, {
           { name: 'DATABASE_USERNAME', value: 'strapi' },
           { name: 'DATABASE_PASSWORD', secretRef: 'db-password' },
           { name: 'DATABASE_SSL', value: 'true' },
+          { name: 'DATABASE_SSL_REJECT_UNAUTHORIZED', value: 'true' },
           { name: 'APP_KEYS', secretRef: 'app-keys' },
           { name: 'API_TOKEN_SALT', secretRef: 'api-token-salt' },
           { name: 'ADMIN_JWT_SECRET', secretRef: 'admin-jwt-secret' },

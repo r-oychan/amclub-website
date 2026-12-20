@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { Core } from '@strapi/strapi';
 
 // Single types → their fixed frontend path.
@@ -33,27 +34,58 @@ const COLLECTION_TYPE_PATHS: Record<string, (slug: string) => string> = {
   'api::news-article.news-article': (s) => `/home-sub/club-news/${s}`,
 };
 
-const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => ({
+function resolvePreviewAllowedOrigins(publicSiteUrl: string, isProdEnv: boolean): string[] {
+  const origins = new Set<string>();
+  if (publicSiteUrl) {
+    try {
+      const u = new URL(publicSiteUrl);
+      origins.add(u.origin);
+      if (u.hostname === 'amclub.org.sg') {
+        origins.add(`${u.protocol}//www.amclub.org.sg`);
+      }
+    } catch {
+      // Ignore invalid URLs and fall back below in non-prod.
+    }
+  }
+  if (!isProdEnv || origins.size === 0) {
+    origins.add('http://localhost:5173');
+    origins.add('http://localhost:3000');
+  }
+  return [...origins];
+}
+
+function derivePreviewUrlTicket(rawToken: string, nextHomeEnabled: boolean): string {
+  if (!rawToken) return '';
+  if (!nextHomeEnabled) return rawToken;
+  return createHmac('sha256', rawToken).update('amclub-preview-url-v1').digest('hex');
+}
+
+const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => {
+  const isProdEnv = env('NODE_ENV', 'development') === 'production';
+  const publicSiteUrl = env('PUBLIC_SITE_URL', isProdEnv ? '' : 'http://localhost:5173');
+
+  return {
   auth: {
     secret: env('ADMIN_JWT_SECRET'),
   },
   apiToken: {
     salt: env('API_TOKEN_SALT'),
   },
-  // Live Preview: opens the matching frontend page inside the admin. The handler
-  // returns a URL carrying the read-only PREVIEW_TOKEN + status so the SPA can
-  // fetch drafts (see frontend/src/lib/api.ts). allowedOrigins lets the admin
-  // embed that origin in the preview iframe.
+  // Live Preview: opens the matching frontend page inside the admin. Under Next.js
+  // SSR, the URL carries an HMAC-derived preview ticket (never the raw Strapi API
+  // token); Next.js verifies the ticket and attaches PREVIEW_TOKEN server-to-server.
   preview: {
     enabled: true,
     config: {
-      allowedOrigins: [env('PUBLIC_SITE_URL', 'http://localhost:5173'), 'http://localhost:5173'],
+      allowedOrigins: resolvePreviewAllowedOrigins(publicSiteUrl, isProdEnv),
       async handler(
         uid: string,
         { documentId, status }: { documentId: string; status?: string },
       ): Promise<string | null> {
-        const site = env('PUBLIC_SITE_URL', 'http://localhost:5173').replace(/\/$/, '');
-        const token = env('PREVIEW_TOKEN', '');
+        const site = (publicSiteUrl || 'http://localhost:5173').replace(/\/$/, '');
+        const rawToken = env('PREVIEW_TOKEN', '');
+        const nextHomeEnabled = env('NEXT_HOME_ENABLED', 'true') !== 'false';
+        const urlTicket = derivePreviewUrlTicket(rawToken, nextHomeEnabled);
 
         let path: string | null = SINGLE_TYPE_PATHS[uid] ?? null;
         if (!path && COLLECTION_TYPE_PATHS[uid]) {
@@ -67,7 +99,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => 
 
         const url = new URL(site + path);
         url.searchParams.set('status', status === 'published' ? 'published' : 'draft');
-        if (token) url.searchParams.set('preview', token);
+        if (urlTicket) url.searchParams.set('preview', urlTicket);
         return url.toString();
       },
     },
@@ -84,6 +116,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => 
     nps: env.bool('FLAG_NPS', true),
     promoteEE: env.bool('FLAG_PROMOTE_EE', true),
   },
-});
+  };
+};
 
 export default config;

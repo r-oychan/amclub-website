@@ -25,7 +25,17 @@ interface Folder {
   path: string;
 }
 
+const MAX_MEMO_ENTRIES = 500;
+const SAFE_SEGMENT_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_FOLDER_DEPTH = 8;
 const memoCache = new Map<string, number>();
+
+function sanitizeFolderSegments(rawPath: string): string[] | null {
+  const rawSegments = rawPath.split('/').map((s) => s.trim()).filter(Boolean);
+  if (rawSegments.length === 0 || rawSegments.length > MAX_FOLDER_DEPTH) return null;
+  if (!rawSegments.every((seg) => SAFE_SEGMENT_RE.test(seg))) return null;
+  return rawSegments;
+}
 
 async function nextPathId(strapi: any): Promise<number> {
   const rows = await strapi.db.query('plugin::upload.folder').findMany({
@@ -37,12 +47,11 @@ async function nextPathId(strapi: any): Promise<number> {
 }
 
 async function ensureFolder(strapi: any, fullPath: string): Promise<number | null> {
-  const cacheKey = fullPath;
+  const segments = sanitizeFolderSegments(fullPath);
+  if (!segments) return null;
+  const cacheKey = segments.join('/');
   const cached = memoCache.get(cacheKey);
   if (cached) return cached;
-
-  const segments = fullPath.split('/').map((s) => s.trim()).filter(Boolean);
-  if (segments.length === 0) return null;
 
   let parentId: number | null = null;
   let parentPath = '';
@@ -62,7 +71,10 @@ async function ensureFolder(strapi: any, fullPath: string): Promise<number | nul
     parentId = folder.id;
     parentPath = folder.path;
   }
-  if (parentId) memoCache.set(cacheKey, parentId);
+  if (parentId) {
+    if (memoCache.size >= MAX_MEMO_ENTRIES) memoCache.clear();
+    memoCache.set(cacheKey, parentId);
+  }
   return parentId;
 }
 
@@ -116,25 +128,18 @@ export default () => {
       ctx.method === 'POST' && (ctx.path === '/api/upload' || ctx.path === '/api/upload/');
     if (!isUploadPost) return next();
     const body: any = (ctx.request as any).body;
-    const pathStr = body?.path;
-    let folderId: number | null = null;
-    if (typeof pathStr === 'string' && pathStr.length > 0) {
-      try {
-        folderId = await ensureFolder(strapi, pathStr);
-      } catch (e) {
-        strapi.log.warn(`[upload-path-to-folder] ensureFolder('${pathStr}'): ${(e as Error).message}`);
-      }
-    }
+    const pathStr = typeof body?.path === 'string' ? body.path : '';
+    // Execute route auth/upload handler FIRST so unauthenticated callers can
+    // never trigger folder creation or memoCache writes before Strapi rejects.
     await next();
-    // Content-API's yup schema strips `folder` from fileInfo (admin-only key),
-    // so we patch the row AFTER the upload controller commits it. ctx.response
-    // .body holds the rows the admin/seed will see — update both DB + body so
-    // the caller's immediate read shows the folder too.
-    if (folderId && ctx.status >= 200 && ctx.status < 300) {
+    if (pathStr.length > 0 && ctx.status >= 200 && ctx.status < 300) {
       try {
-        await attachFolderToCreatedFiles(strapi, ctx, folderId);
+        const folderId = await ensureFolder(strapi, pathStr);
+        if (folderId) {
+          await attachFolderToCreatedFiles(strapi, ctx, folderId);
+        }
       } catch (e) {
-        strapi.log.warn(`[upload-path-to-folder] post-attach: ${(e as Error).message}`);
+        strapi.log.warn(`[upload-path-to-folder] post-attach('${pathStr}'): ${(e as Error).message}`);
       }
     }
   };

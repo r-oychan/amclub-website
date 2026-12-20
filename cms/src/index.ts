@@ -73,8 +73,23 @@ async function grantPublicReadAccess(strapi: any) {
   for (const uid of PUBLIC_FIND_TYPES) {
     desiredActions.push(`${uid}.find`, `${uid}.findOne`);
   }
-  // upload plugin: allow finding files (so media URLs resolve when populated)
-  desiredActions.push('plugin::upload.content-api.find', 'plugin::upload.content-api.findOne');
+
+  // Revoke legacy public upload-file enumeration permissions (populated media
+  // relations on public content types resolve internally via Document Service
+  // and must NEVER expose GET /api/upload/files publicly).
+  const revokedPublicActions = ['plugin::upload.content-api.find', 'plugin::upload.content-api.findOne'];
+  const staleUploadPerms = await strapi.db.query('plugin::users-permissions.permission').findMany({
+    where: { role: publicRole.id, action: { $in: revokedPublicActions } },
+    select: ['id', 'action'],
+  });
+  for (const row of staleUploadPerms) {
+    await strapi.db.query('plugin::users-permissions.permission').delete({
+      where: { id: row.id },
+    });
+  }
+  if (staleUploadPerms.length > 0) {
+    strapi.log.info(`[bootstrap] revoked ${staleUploadPerms.length} public upload enumeration permission(s)`);
+  }
 
   let added = 0;
   for (const action of desiredActions) {
@@ -228,13 +243,11 @@ async function syncTeamupToKb(strapi: any) {
   }
 }
 
-// Ensure a deterministic read-only API token named "preview" exists, whose
-// access key equals env.PREVIEW_TOKEN. The frontend's Preview mode sends this
-// token (handed to it by Strapi's preview handler URL) so it can fetch DRAFT
-// content. We hash the raw value exactly as Strapi does (HMAC-SHA512 with the
-// apiToken salt) and upsert the row — reproducible across deploys, no manual
-// token creation in /admin. Read-only type → find/findOne on all types, nothing
-// more. Skips quietly if PREVIEW_TOKEN is unset (e.g. local dev without it).
+// Ensure a deterministic custom-scoped API token named "preview" exists, whose
+// access key equals env.PREVIEW_TOKEN. Next.js SSR sends this token server-to-server
+// (after validating an HMAC-derived preview URL ticket) to fetch DRAFT content.
+// Scoped strictly to PUBLIC_FIND_TYPES (.find / .findOne) as a `custom` token so
+// it can NEVER enumerate /api/upload/files, assistant-requests, or plugin endpoints.
 async function ensurePreviewToken(strapi: any) {
   const raw = process.env.PREVIEW_TOKEN;
   if (!raw) {
@@ -247,25 +260,63 @@ async function ensurePreviewToken(strapi: any) {
     return;
   }
   const accessKey = createHmac('sha512', salt).update(raw).digest('hex');
-  const existing = await strapi.db.query('admin::api-token').findOne({ where: { name: 'preview' } });
-  if (!existing) {
-    await strapi.db.query('admin::api-token').create({
+  let tokenRow = await strapi.db.query('admin::api-token').findOne({ where: { name: 'preview' } });
+  if (!tokenRow) {
+    tokenRow = await strapi.db.query('admin::api-token').create({
       data: {
         name: 'preview',
-        description: 'Read-only token for the frontend draft Preview (auto-managed by bootstrap).',
-        type: 'read-only',
+        description: 'Custom read-only token scoped to public page content types for draft Preview (auto-managed by bootstrap).',
+        type: 'custom',
         accessKey,
         lifespan: null,
         expiresAt: null,
       },
     });
-    strapi.log.info('[bootstrap] created read-only preview API token');
-  } else if (existing.accessKey !== accessKey) {
-    await strapi.db.query('admin::api-token').update({
-      where: { id: existing.id },
-      data: { accessKey, type: 'read-only' },
+    strapi.log.info('[bootstrap] created custom-scoped preview API token');
+  } else if (tokenRow.accessKey !== accessKey || tokenRow.type !== 'custom') {
+    tokenRow = await strapi.db.query('admin::api-token').update({
+      where: { id: tokenRow.id },
+      data: {
+        accessKey,
+        type: 'custom',
+        description: 'Custom read-only token scoped to public page content types for draft Preview (auto-managed by bootstrap).',
+      },
     });
-    strapi.log.info('[bootstrap] refreshed preview API token key');
+    strapi.log.info('[bootstrap] upgraded preview API token to custom least-privilege scope');
+  }
+
+  const registeredActions = new Set<string>(
+    strapi.contentAPI?.permissions?.providers?.action?.keys?.() ?? [],
+  );
+  const desiredActions = new Set<string>();
+  for (const uid of PUBLIC_FIND_TYPES) {
+    for (const suffix of ['find', 'findOne']) {
+      const action = `${uid}.${suffix}`;
+      if (registeredActions.size === 0 || registeredActions.has(action)) {
+        desiredActions.add(action);
+      }
+    }
+  }
+
+  const existingPerms: { id: number; action: string }[] = await strapi.db
+    .query('admin::api-token-permission')
+    .findMany({
+      where: { token: tokenRow.id },
+      select: ['id', 'action'],
+    });
+  const existingSet = new Set(existingPerms.map((p) => p.action));
+
+  for (const p of existingPerms) {
+    if (!desiredActions.has(p.action)) {
+      await strapi.db.query('admin::api-token-permission').delete({ where: { id: p.id } });
+    }
+  }
+  for (const action of desiredActions) {
+    if (!existingSet.has(action)) {
+      await strapi.db.query('admin::api-token-permission').create({
+        data: { action, token: tokenRow.id },
+      });
+    }
   }
 }
 

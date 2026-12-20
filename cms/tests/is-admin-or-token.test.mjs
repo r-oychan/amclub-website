@@ -81,6 +81,14 @@ test('a custom token counts as read-only — it cannot express plugin permission
   });
 });
 
+test('the draft preview token is rejected (403) even on read routes', async () => {
+  const token = { key: 'k-preview', name: 'preview', type: 'read-only' };
+  await withStrapi({ token }, async () => {
+    assert.equal(await policy(ctx('Bearer k-preview'), {}), false);
+    assert.equal(await policy(ctx('Bearer k-preview'), { write: true }), false);
+  });
+});
+
 test('an expired token is 401 even if full-access', async () => {
   const token = { key: 'k4', type: 'full-access', expiresAt: '2020-01-01T00:00:00.000Z' };
   await withStrapi({ token }, () => is401(policy(ctx('Bearer k4'), { write: true }), 'expired'));
