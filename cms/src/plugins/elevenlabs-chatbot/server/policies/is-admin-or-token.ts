@@ -86,6 +86,9 @@ export default async function isAdminOrTokenPolicy(
     throw new UnauthorizedError('API token expired');
   }
 
+  // The auto-managed draft-preview token must never access plugin admin/sync endpoints.
+  if (row.name === 'preview') return false;
+
   // Authenticated, but a read-only/custom token may not mutate the KB → 403.
   if (config?.write && row.type !== 'full-access') return false;
 

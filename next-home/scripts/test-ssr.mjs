@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -131,6 +132,11 @@ try {
   assert.ok(draft.html.includes('Private draft heading'), 'authenticated preview renders draft');
   assert.match(draft.html, /<meta name="robots" content="noindex, nofollow"/);
   assert.equal(draft.jsonLdBlocks.length, 0, 'draft preview omits public JSON-LD');
+  const previewTicket = createHmac('sha256', 'test-preview-token').update('amclub-preview-url-v1').digest('hex');
+  const ticketDraft = await read(`/home?preview=${previewTicket}&status=draft`);
+  assert.equal(ticketDraft.response.status, 200);
+  assert.ok(ticketDraft.html.includes('Private draft heading'), 'HMAC preview URL ticket renders draft');
+  assert.ok(!ticketDraft.html.includes('test-preview-token'), 'raw Strapi API token never leaks into HTML');
   const publicAgain = await read('/home?status=draft');
   assert.ok(publicAgain.html.includes(revision), 'draft status alone does not grant draft access');
   assert.ok(!publicAgain.html.includes('Private draft heading'), 'preview does not leak into following public request');

@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import { createSlugger, reactNodeText } from '../../lib/anchor';
 import { isHardLink } from '../../lib/links';
 
@@ -28,7 +29,7 @@ export function Markdown({
     <div className={`flex flex-col ${className}`} style={{ gap: '16px' }}>
       <ReactMarkdown
         remarkPlugins={[remarkBreaks]}
-        rehypePlugins={[rehypeRaw]}
+        rehypePlugins={[rehypeRaw, rehypeSanitize]}
         components={{
           p: ({ children }) => (
             <p className="text-text-dark" style={{ fontWeight: 400, ...body }}>

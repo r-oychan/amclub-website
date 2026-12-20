@@ -7,6 +7,9 @@ on:
     branches: [main, uat, dev]
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   cms:
     name: CMS — Lint, Typecheck, Build

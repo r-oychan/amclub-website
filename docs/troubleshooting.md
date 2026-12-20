@@ -410,3 +410,15 @@ server's configuration.
   left by an old local build, which still contains those APIs.
 - **Fix:** `rm -rf cms/dist` before running typegen, then `npm run build`.
   The diff should then only contain the types you added.
+
+## Strapi v5 `Secure` session cookies / Entra ID SSO 500 behind reverse proxy
+
+- **Symptom:** `GET /strapi-plugin-sso/azuread` returns `500` (`Error: Cannot send secure cookie over unencrypted connection`) when `strapi::session` has `secure: true` in production, even when nginx forwards `X-Forwarded-Proto: https`.
+- **Cause:** Strapi v5 moved Koa proxy trust from top-level `proxy: true` (Strapi v4 syntax, silently ignored in v5) to `proxy: { koa: true }` (`server.proxy.koa`). With `proxy: true`, `strapi.config.get('server.proxy.koa')` evaluates to `undefined`, so Koa ignores `X-Forwarded-Proto` (`ctx.secure === false`) and `X-Forwarded-For` (`ctx.ip === '127.0.0.1'`).
+- **Fix:** configure `proxy: { koa: env.bool('IS_PROXIED', true) }` in `cms/config/server.ts` while keeping `secure: process.env.NODE_ENV === 'production'` on `strapi::session` in `cms/config/middlewares.ts`.
+
+## Azure PostgreSQL Flexible Server `ServerIsBusy` during `pulumi up`
+
+- **Symptom:** `pulumi up` fails with `Code="ServerIsBusy" Message="Cannot complete operation while server 'amclub-<env>-pg' is busy processing another operation"` when updating multiple `Configuration` or `FirewallRule` resources on the same PostgreSQL Flexible Server.
+- **Cause:** Azure's `dbforpostgresql` control plane allows only one concurrent ARM mutation per server instance; parallel Pulumi child resources collide.
+- **Fix:** chain all child `Database`, `Configuration`, and `FirewallRule` resources on `dbServer` sequentially via `{ dependsOn: [previousPgResource] }` in `infra/index.ts`.
