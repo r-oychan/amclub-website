@@ -192,7 +192,60 @@ const pgMinTls = new azure.dbforpostgresql.Configuration(
   { dependsOn: [pgRequireTls] },
 );
 
-let lastPgControlOp: pulumi.Resource = pgMinTls;
+// Connection headroom + server-side session/transaction/query lease expiry.
+// Prevents leaked host-sidecar or half-open NAT connections from exhausting
+// Standard_B1ms's default 50-slot ceiling (prod incident 2026-12-28).
+// Note: `max_connections` is static (`isDynamicConfig: false` — takes effect on
+// next PostgreSQL restart); the three timeout parameters are dynamic (0 downtime).
+const pgMaxConnections = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-max-connections`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'max_connections',
+    source: 'user-override',
+    value: '100',
+  },
+  { dependsOn: [pgMinTls] },
+);
+
+const pgIdleInTxTimeout = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-idle-in-tx-timeout`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'idle_in_transaction_session_timeout',
+    source: 'user-override',
+    value: '60000',
+  },
+  { dependsOn: [pgMaxConnections] },
+);
+
+const pgIdleSessionTimeout = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-idle-session-timeout`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'idle_session_timeout',
+    source: 'user-override',
+    value: '300000',
+  },
+  { dependsOn: [pgIdleInTxTimeout] },
+);
+
+const pgStatementTimeout = new azure.dbforpostgresql.Configuration(
+  `${projectName}-pg-statement-timeout`,
+  {
+    resourceGroupName: rg.name,
+    serverName: dbServer.name,
+    configurationName: 'statement_timeout',
+    source: 'user-override',
+    value: '30000',
+  },
+  { dependsOn: [pgIdleSessionTimeout] },
+);
+
+let lastPgControlOp: pulumi.Resource = pgStatementTimeout;
 
 // Restrict PostgreSQL firewall to ONLY this Container App Environment's outbound
 // egress IPs (resolved via `az containerapp show` in deploy.yml). Falls back to

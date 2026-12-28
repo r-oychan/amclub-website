@@ -1,8 +1,32 @@
 import path from 'path';
 import type { Core } from '@strapi/strapi';
 
+type KnexTarnPoolConfig = NonNullable<
+  Core.Config.Database<'postgres'>['connection']['pool']
+> & {
+  propagateCreateError?: boolean;
+  maxConnectionLifetimeMillis?: number;
+  maxConnectionLifetimeJitterMillis?: number;
+};
+
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Database => {
   const client = env('DATABASE_CLIENT', 'sqlite');
+
+  // Release idle sockets after 30s (`min: 0`), rotate long-lived sockets every
+  // 30m (+60s jitter), and queue onto active pooled connections instead of
+  // throwing immediate 500s (`propagateCreateError: false`) if PostgreSQL
+  // temporarily refuses opening a new backend connection.
+  const pool: KnexTarnPoolConfig = {
+    min: env.int('DATABASE_POOL_MIN', 0),
+    max: env.int('DATABASE_POOL_MAX', 10),
+    propagateCreateError: env.bool('DATABASE_POOL_PROPAGATE_CREATE_ERROR', false),
+    createTimeoutMillis: env.int('DATABASE_POOL_CREATE_TIMEOUT', 10000),
+    idleTimeoutMillis: env.int('DATABASE_POOL_IDLE_TIMEOUT', 30000),
+    reapIntervalMillis: env.int('DATABASE_POOL_REAP_INTERVAL', 1000),
+    createRetryIntervalMillis: env.int('DATABASE_POOL_CREATE_RETRY_INTERVAL', 200),
+    maxConnectionLifetimeMillis: env.int('DATABASE_POOL_MAX_LIFETIME_MS', 1800000),
+    maxConnectionLifetimeJitterMillis: env.int('DATABASE_POOL_MAX_LIFETIME_JITTER_MS', 60000),
+  };
 
   const connections = {
     mysql: {
@@ -21,7 +45,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Database 
           rejectUnauthorized: env.bool('DATABASE_SSL_REJECT_UNAUTHORIZED', true),
         },
       },
-      pool: { min: env.int('DATABASE_POOL_MIN', 2), max: env.int('DATABASE_POOL_MAX', 10) },
+      pool,
     },
     postgres: {
       connection: {
@@ -40,8 +64,10 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Database 
           rejectUnauthorized: env.bool('DATABASE_SSL_REJECT_UNAUTHORIZED', true),
         },
         schema: env('DATABASE_SCHEMA', 'public'),
+        keepAlive: env.bool('DATABASE_KEEP_ALIVE', true),
+        keepAliveInitialDelayMillis: env.int('DATABASE_KEEP_ALIVE_DELAY_MS', 30000),
       },
-      pool: { min: env.int('DATABASE_POOL_MIN', 2), max: env.int('DATABASE_POOL_MAX', 10) },
+      pool,
     },
     sqlite: {
       connection: {
@@ -55,7 +81,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Database 
     connection: {
       client,
       ...connections[client],
-      acquireConnectionTimeout: env.int('DATABASE_CONNECTION_TIMEOUT', 60000),
+      acquireConnectionTimeout: env.int('DATABASE_CONNECTION_TIMEOUT', 10000),
     },
   };
 };
