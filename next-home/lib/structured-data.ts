@@ -438,13 +438,17 @@ export function buildRouteJsonLd({
   } else if (data.kind === 'CoachDetail') {
     const { coach } = data.initialData;
     const photoUrl = typeof coach.photo === 'string' ? coach.photo : coach.photo?.url;
+    const coachBio =
+      coach.bio ??
+      ('bioHtml' in coach ? coach.bioHtml : undefined) ??
+      ('shortBio' in coach ? coach.shortBio : undefined);
     graph.push(
       compactRecord({
         '@type': 'Person',
         '@id': `${canonical}#person`,
         name: coach.name,
         jobTitle: coach.role,
-        description: cleanPlainText(coach.bio),
+        description: cleanPlainText(coachBio),
         image: resolveAbsoluteUrl(origin, photoUrl),
         url: canonical,
         worksFor: { '@id': `${origin}/#organization` },

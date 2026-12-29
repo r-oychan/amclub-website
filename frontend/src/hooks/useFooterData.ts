@@ -43,9 +43,9 @@ export interface StrapiFooter {
   address?: string;
   phone?: string;
   email?: string;
-  columns?: { title: string; links?: StrapiLink[] }[];
-  socials?: { platform: string; href?: string }[];
-  legalLinks?: StrapiLink[];
+  columns?: { title: string; links?: StrapiLink[] }[] | null;
+  socials?: { platform: string; href?: string }[] | null;
+  legalLinks?: StrapiLink[] | null;
   copyright?: string;
 }
 
@@ -108,14 +108,15 @@ function resolveMediaUrl(media?: StrapiMedia | null): string | undefined {
   return media.url.startsWith('http') ? media.url : `${STRAPI_URL}${media.url}`;
 }
 
-function mapLinks(links?: StrapiLink[]): FooterLink[] {
+function mapLinks(links?: StrapiLink[] | null): FooterLink[] {
   return (links ?? [])
     .filter((l) => l.label && l.href)
     .map((l) => ({ label: l.label, href: l.href as string, isExternal: l.isExternal ?? false }));
 }
 
 export function transformFooter(data: StrapiFooter): FooterData {
-  // Per-field fallback: a partially-filled CMS entry never blanks a section.
+  // Per-field fallback only when the attribute is omitted (`undefined`).
+  // When Strapi returns an explicit array (including `[]`), CMS is authoritative.
   const columns = (data.columns ?? [])
     .filter((c) => c.title)
     .map((c) => ({ heading: c.title, links: mapLinks(c.links) }));
@@ -129,9 +130,9 @@ export function transformFooter(data: StrapiFooter): FooterData {
     address: data.address || DEFAULT_FOOTER.address,
     phone: data.phone || DEFAULT_FOOTER.phone,
     email: data.email || DEFAULT_FOOTER.email,
-    columns: columns.length ? columns : DEFAULT_FOOTER.columns,
-    socials: socials.length ? socials : DEFAULT_FOOTER.socials,
-    legalLinks: legalLinks.length ? legalLinks : DEFAULT_FOOTER.legalLinks,
+    columns: Array.isArray(data.columns) ? columns : DEFAULT_FOOTER.columns,
+    socials: Array.isArray(data.socials) ? socials : DEFAULT_FOOTER.socials,
+    legalLinks: Array.isArray(data.legalLinks) ? legalLinks : DEFAULT_FOOTER.legalLinks,
     copyright: data.copyright || DEFAULT_FOOTER.copyright,
   };
 }

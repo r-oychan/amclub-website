@@ -70,7 +70,7 @@ export function ChildSafetySection(props: ChildSafetyProps = {}) {
   const badgeLabel = props.badgeLabel || BADGE_LABEL;
   const badgeLogo = props.badgeLogo || BADGE_LOGO;
   const background = props.backgroundImage || BACKGROUND;
-  const labels = props.features && props.features.length ? props.features : FEATURE_LABELS;
+  const labels = props.features !== undefined ? props.features : FEATURE_LABELS;
   const features = labels.map((label, i) => ({ Icon: FEATURE_ICONS[i % FEATURE_ICONS.length], label }));
   const sectionRef = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -152,26 +152,28 @@ export function ChildSafetySection(props: ChildSafetyProps = {}) {
           </div>
 
           {/* Feature columns */}
-          <div
-            className={`relative z-10 mx-auto mt-10 md:mt-14 grid max-w-[1200px] grid-cols-1 md:grid-cols-3 gap-y-8 md:gap-x-8 transition-all duration-700 delay-150 ease-out ${
-              visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-            }`}
-          >
-            {features.map(({ Icon, label }) => {
-              const featId = featureSlug(label);
-              return (
-                <div key={label} id={featId} className="flex flex-col items-center text-center">
-                  <Icon className="h-[60px] w-[60px] md:h-[70px] md:w-[70px]" />
-                  <h3
-                    data-anchor-heading={featId ? '' : undefined}
-                    className="mt-3 md:mt-4 text-[15px] md:text-[17.6px] font-bold text-white"
-                  >
-                    {label}
-                  </h3>
-                </div>
-              );
-            })}
-          </div>
+          {features.length > 0 && (
+            <div
+              className={`relative z-10 mx-auto mt-10 md:mt-14 grid max-w-[1200px] grid-cols-1 md:grid-cols-3 gap-y-8 md:gap-x-8 transition-all duration-700 delay-150 ease-out ${
+                visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+              }`}
+            >
+              {features.map(({ Icon, label }) => {
+                const featId = featureSlug(label);
+                return (
+                  <div key={label} id={featId} className="flex flex-col items-center text-center">
+                    <Icon className="h-[60px] w-[60px] md:h-[70px] md:w-[70px]" />
+                    <h3
+                      data-anchor-heading={featId ? '' : undefined}
+                      className="mt-3 md:mt-4 text-[15px] md:text-[17.6px] font-bold text-white"
+                    >
+                      {label}
+                    </h3>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Bottom spacer so the image extends below the green band */}

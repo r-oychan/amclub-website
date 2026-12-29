@@ -234,13 +234,6 @@ export interface SubpageData {
   };
 }
 
-const PLACEHOLDER_FAQ: { question: string; answer: string }[] = [
-  { question: 'What types of membership do you offer?', answer: '' },
-  { question: 'What facilities and services are included?', answer: '' },
-  { question: 'Is membership transferable?', answer: '' },
-  { question: 'Can I upgrade or change my membership type?', answer: '' },
-];
-
 export const diningSubpages: SubpageData[] = [
   {
     slug: 'central',
@@ -1127,7 +1120,6 @@ export const fitnessSubpages: SubpageData[] = [
         ],
       },
     ],
-    faq: [...PLACEHOLDER_FAQ],
   },
   // Golf and Multi-Purpose Court are now CMS-driven via scripts/seed-facilities.mjs
   // (facilities collection). Their entries previously lived here as static fallbacks
@@ -1335,7 +1327,6 @@ export const kidsSubpages: SubpageData[] = [
         },
       ],
     },
-    faq: [...PLACEHOLDER_FAQ],
   },
   {
     slug: 'the-hangout',

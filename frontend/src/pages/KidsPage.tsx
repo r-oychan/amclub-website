@@ -36,23 +36,23 @@ export interface StrapiKidsPage {
     heading?: string;
     subheading?: string;
     items?: { name: string; image?: StrapiMedia; imageAlt?: string; cta?: StrapiLink }[];
-  };
+  } | null;
   learning?: {
     heading?: string; subheading?: string;
     columns?: '2' | '3';
     variant?: 'centered' | 'left';
     items?: { heading: string; description?: string; image?: StrapiMedia; imageAlt?: string; cta?: StrapiLink }[];
-  };
+  } | null;
   safety?: {
     heading?: string; body?: string; centered?: boolean;
     features?: { heading: string; description?: string }[];
-  };
-  finalCta?: { heading: string; body?: string; variant?: 'default' | 'light' | 'dark' | 'accent'; ctas?: StrapiLink[] };
+  } | null;
+  finalCta?: { heading: string; body?: string; variant?: 'default' | 'light' | 'dark' | 'accent'; ctas?: StrapiLink[] } | null;
   quadSection?: {
     heading?: string;
     subheading?: string;
     cards?: { heading: string; description?: string; image?: StrapiMedia; imageAlt?: string; cta?: StrapiLink }[];
-  };
+  } | null;
   childSafety?: {
     badgeLabel?: string;
     badgeLogo?: StrapiMedia;
@@ -60,7 +60,7 @@ export interface StrapiKidsPage {
     body?: string;
     backgroundImage?: StrapiMedia;
     features?: { text?: string }[];
-  };
+  } | null;
   seo?: PageSeo | null;
 }
 
@@ -204,12 +204,14 @@ export default function KidsPage({ initialData }: { initialData?: KidsInitialDat
   };
 
   const partyPackages =
-    cmsPartyPackageItems.length > 0
-      ? {
-          heading: data.partyPackages?.heading,
-          subheading: data.partyPackages?.subheading,
-          items: cmsPartyPackageItems,
-        }
+    data.partyPackages !== undefined
+      ? cmsPartyPackageItems.length > 0
+        ? {
+            heading: data.partyPackages?.heading,
+            subheading: data.partyPackages?.subheading,
+            items: cmsPartyPackageItems,
+          }
+        : null
       : fallbackPartyPackages;
 
   const learningItems = (data.learning?.items ?? []).map((i) => ({
@@ -234,17 +236,21 @@ export default function KidsPage({ initialData }: { initialData?: KidsInitialDat
         />
       )}
 
-      {/* Custom QuadSection — CMS-driven via kids-page.quadSection (falls back to defaults) */}
-      <QuadSection cards={quadCards.length ? quadCards : undefined} />
+      {/* Custom QuadSection — CMS-driven via kids-page.quadSection (falls back to defaults only when undefined) */}
+      {data.quadSection !== null && (
+        <QuadSection cards={data.quadSection !== undefined ? quadCards : undefined} />
+      )}
 
       {hangoutP && <OverlaySection {...hangoutP} />}
       {partiesP && <OverlaySection {...partiesP} />}
 
-      <KidsPartyPackages
-        heading={partyPackages.heading}
-        subheading={partyPackages.subheading}
-        items={partyPackages.items}
-      />
+      {partyPackages && partyPackages.items.length > 0 && (
+        <KidsPartyPackages
+          heading={partyPackages.heading}
+          subheading={partyPackages.subheading}
+          items={partyPackages.items}
+        />
+      )}
 
 
       {data.learning && learningItems.length > 0 && (
@@ -258,7 +264,7 @@ export default function KidsPage({ initialData }: { initialData?: KidsInitialDat
 
       {/* Custom Child Safety section — sits between Learning and the final CTA, matches Framer order.
           Replaces the legacy FeatureGrid driven by data.safety, which duplicated this heading. */}
-      <ChildSafetySection {...childSafetyProps} />
+      {data.childSafety !== null && <ChildSafetySection {...childSafetyProps} />}
 
       {data.finalCta && (
         <CtaBanner

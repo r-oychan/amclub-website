@@ -57,7 +57,7 @@ const cms = createServer((req, res) => {
     '/api/start-application-page': { heading: 'Fixture application heading', description: 'Fixture application description', downloads: { items: [{ label: 'Fixture application PDF', href: '/uploads/application.pdf' }] } },
     '/api/niche-group-membership-page': { heading: 'Fixture niche heading', description: 'Fixture niche description' },
     '/api/fitness-facilities': url.searchParams.get('filters[slug][$eq]') === 'aquatics-fixture' ? [{ name: 'Fixture nested fitness', slug: 'aquatics-fixture', description: 'Fixture nested fitness description' }] : [],
-    '/api/kids-experiences': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture kids venue', slug: 'fixture', description: 'Fixture kids venue description' }] : [],
+    '/api/kids-experiences': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture kids venue', slug: 'fixture', description: 'Fixture kids venue description' }] : url.searchParams.get('filters[slug][$eq]') === 'the-quad-studios' ? [{ name: 'The Quad Studios', slug: 'the-quad-studios', description: 'Fixture Quad Studios description', faq: [], marquee: null }] : [],
     '/api/event-spaces': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture event venue', slug: 'fixture', description: 'Fixture event venue description' }] : [],
     '/api/aquatics-coaches': url.searchParams.get('filters[slug][$eq]') === 'fixture-coach' ? [{ name: 'Fixture coach', slug: 'fixture-coach', role: 'Coach', section: 'aquatics', bio: 'Fixture coach biography' }] : [],
     '/api/header': { logo: { url: '/branding/logo.webp' }, navItems: [{ label: 'Home', href: '/home' }] },
@@ -194,6 +194,12 @@ try {
   assert.match(articleDetailResult.html, /property="og:type" content="article"/);
   const coachDetailResult = await read('/coaches/aquatics/fixture-coach');
   assert.ok(coachDetailResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'Person' && n.name === 'Fixture coach'), 'Coach detail renders Person JSON-LD');
+  const quadStudiosResult = await read('/kids/the-quad-studios');
+  assert.equal(quadStudiosResult.response.status, 200, 'the-quad-studios returns 200');
+  assert.ok(quadStudiosResult.html.includes('Fixture Quad Studios description'), 'the-quad-studios renders CMS description');
+  assert.ok(!quadStudiosResult.html.includes('Frequently Asked Questions'), 'empty CMS faq: [] hides FAQ instead of resurrecting subpages.ts fallback');
+  assert.ok(!quadStudiosResult.html.includes('classes-image-a.jpg'), 'null CMS marquee hides gallery instead of resurrecting subpages.ts fallback');
+  assert.equal(quadStudiosResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'FAQPage'), false, 'empty CMS faq: [] emits no FAQPage JSON-LD');
   assert.ok((await read('/privacy-statement')).html.includes('id="data-collection"'), 'privacy SSR renders markdown h2 anchor id');
   assert.ok((await read('/home-sub/contact-us')).html.includes('id="getting-here"'), 'contact SSR renders section anchor id');
   assert.ok((await read('/membership/joining-fees')).html.includes('id="fixture-fee-heading"'), 'joining-fees SSR renders section anchor id');
