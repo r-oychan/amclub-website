@@ -552,7 +552,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
               )}
 
               {/* ── Forms You'll Need (downloadable PDFs) ── */}
-              {venue.downloads && venue.downloads.items.length > 0 && (
+              {venue.downloads && (venue.downloads.items?.length ?? 0) > 0 && (
                 <DetailSection icon="menu" title={venue.downloads.heading ?? "Forms You'll Need"}>
                   <ul className="flex flex-col" style={{ gap: '8px' }}>
                     {venue.downloads.items.map((item) => (
@@ -598,7 +598,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       </section>
 
       {/* ── 4-col Tier Cards (Eagles Rewards) ── */}
-      {venue.tierCards && venue.tierCards.cards.length > 0 && (() => {
+      {venue.tierCards && (venue.tierCards.cards?.length ?? 0) > 0 && (() => {
         const tierSectionId = slug(venue.tierCards.heading, 'membership-tiers');
         return (
           <section id={tierSectionId} data-spy-anchor={tierSectionId ? 'true' : undefined} className="bg-bg pb-[120px]">
@@ -727,10 +727,10 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
           Mirrors the Framer prototype's white card grid: image on top, italic
           serif heading, body copy, then an EXPLORE arrow link. Renders 2-up on
           desktop, stacks on mobile. */}
-      {venue.cardSections && venue.cardSections.length > 0 && (
+      {venue.cardSections && venue.cardSections.some((g) => (g.cards?.length ?? 0) > 0) && (
         <section className="bg-bg pb-[120px]">
           <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '60px' }}>
-            {venue.cardSections.map((group, gIdx) => {
+            {venue.cardSections.filter((g) => (g.cards?.length ?? 0) > 0).map((group, gIdx) => {
               const groupId = group.heading ? slug(group.heading) : undefined;
               return (
                 <div
@@ -844,7 +844,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
           Square image, left-aligned italic serif heading, thin divider,
           capacity tagline in accent, then body copy. No CTA — these are
           presentational summaries that mirror Framer's facility grid. */}
-      {venue.venueCards && venue.venueCards.cards.length > 0 && (() => {
+      {venue.venueCards && (venue.venueCards.cards?.length ?? 0) > 0 && (() => {
         const cols = venue.venueCards.columns ?? 3;
         const colsClass =
           cols === 4
@@ -949,7 +949,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       {/* ── 3-col Package Cards (Wedding Celebrations: Classic / Signature / Prestige) ──
           Striped placeholder image, italic serif heading, divider, tagline
           subheading, "PACKAGE DETAILS" label, then a checkmark bullet list. */}
-      {venue.packageCards && venue.packageCards.cards.length > 0 && (() => {
+      {venue.packageCards && (venue.packageCards.cards?.length ?? 0) > 0 && (() => {
         const cols = venue.packageCards.columns ?? 3;
         const colsClass = cols === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-3';
         const pkgSectionId = slug(venue.packageCards.heading, 'packages');
@@ -1072,7 +1072,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
           bottom over a dark gradient — matches Framer's "Our Aquatic Programs".
           `variant: 'card'` (default) keeps the original image-on-top card
           layout with subtitle, title, and arrow CTA below. */}
-      {venue.promoCards && (() => {
+      {venue.promoCards && (venue.promoCards.cards?.length ?? 0) > 0 && (() => {
         const variant = venue.promoCards.variant ?? 'card';
         const cols = venue.promoCards.columns ?? (variant === 'overlay' ? 5 : 3);
         const colsClass =
@@ -1485,7 +1485,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       )}
 
       {/* ── 3-col Party Packages (kids-parties uses this) ── */}
-      {venue.partyPackages && venue.partyPackages.items.length > 0 && (
+      {venue.partyPackages && (venue.partyPackages.items?.length ?? 0) > 0 && (
         <KidsPartyPackages
           heading={venue.partyPackages.heading}
           subheading={venue.partyPackages.subheading}
@@ -1494,12 +1494,12 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
       )}
 
       {/* ── Quotes / Testimonials ── */}
-      {venue.quotes && venue.quotes.items.length > 0 && (
+      {venue.quotes && (venue.quotes.items?.length ?? 0) > 0 && (
         <Testimonials heading={venue.quotes.heading} items={venue.quotes.items} dark={false} />
       )}
 
       {/* ── Marquee Gallery ── */}
-      {venue.gallery && venue.gallery.rows.length > 0 && (
+      {venue.gallery && (venue.gallery.rows?.length ?? 0) > 0 && (
         <MarqueeGallery heading={venue.gallery.heading} rows={venue.gallery.rows} />
       )}
 

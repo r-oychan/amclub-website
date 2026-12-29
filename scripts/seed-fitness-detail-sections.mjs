@@ -4,7 +4,6 @@
 //   Aquatics   → faq + promoCards
 //   Gym        → cardSections
 //   Pilates    → cardSections
-//   Bowling    → faq
 //
 // Content is read DIRECTLY from frontend/src/data/subpages.ts via Node 22
 // type-stripping (no transcription drift). Card/promo images are uploaded from
@@ -90,7 +89,6 @@ const TARGETS = [
   { slug: 'aquatics', fields: ['faq', 'promoCards'] },
   { slug: 'gym', fields: ['cardSections'] },
   { slug: 'pilates', fields: ['cardSections'] },
-  { slug: 'bowling-alley', fields: ['faq'] },
 ];
 
 (async () => {
