@@ -22,15 +22,17 @@ export interface CoachApi {
   name: string;
   slug: string;
   role: string;
-  section: CoachData['section'];
-  bio?: string;
+  section?: CoachData['section'];
+  bio?: string | null;
+  shortBio?: string | null;
+  bioHtml?: string | null;
   /** Strapi stores list as newline-separated text. */
-  expertise?: string | string[];
-  qualifications?: string | string[];
-  photo?: { url: string; alternativeText?: string } | string;
+  expertise?: string | string[] | null;
+  qualifications?: string | string[] | null;
+  photo?: { url: string; alternativeText?: string } | string | null;
 }
 
-function toLines(value: string | string[] | undefined): string[] {
+function toLines(value: string | string[] | null | undefined): string[] {
   if (!value) return [];
   if (Array.isArray(value)) return value.filter(Boolean);
   return value.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -44,20 +46,20 @@ function photoUrl(p: CoachApi['photo']): string | undefined {
 
 function normalizeCoach(api: CoachApi, section: string, slug: string): CoachData {
   const fallback = getCoach(section, slug);
+  const hasCmsBio =
+    api.bio !== undefined || api.bioHtml !== undefined || api.shortBio !== undefined;
+  const rawBio = api.bio ?? api.bioHtml ?? api.shortBio;
   return {
-            slug: api.slug,
-            shortName: fallback?.shortName ?? api.name.split(' ')[0],
-            name: api.name,
-            role: api.role,
-            section: api.section ?? section,
-            photo: photoUrl(api.photo) ?? fallback?.photo,
-            bio: api.bio ?? fallback?.bio ?? '',
-            expertise: toLines(api.expertise).length
-              ? toLines(api.expertise)
-              : fallback?.expertise,
-            qualifications: toLines(api.qualifications).length
-              ? toLines(api.qualifications)
-              : fallback?.qualifications,
+    slug: api.slug,
+    shortName: fallback?.shortName ?? api.name.split(' ')[0],
+    name: api.name,
+    role: api.role,
+    section: (api.section ?? section) as CoachData['section'],
+    photo: photoUrl(api.photo) ?? fallback?.photo,
+    bio: hasCmsBio ? (rawBio ?? '') : (fallback?.bio ?? ''),
+    expertise: api.expertise !== undefined ? toLines(api.expertise) : fallback?.expertise,
+    qualifications:
+      api.qualifications !== undefined ? toLines(api.qualifications) : fallback?.qualifications,
   };
 }
 export default function CoachDetailPage({ initialData }: { initialData?: { coach: CoachApi; section: string } } = {}) {

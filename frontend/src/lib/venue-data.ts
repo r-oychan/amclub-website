@@ -42,17 +42,17 @@ export function staticFallback(section: string, slug: string): VenueData | null 
 }
 
 export function resolveMarquee(api: VenueData, fallback: VenueData | null): VenueData['gallery'] {
-  const m = api.marquee;
-  if (m) {
-    if (m.enabled === false) return undefined;
-    const rows = (m.rows ?? [])
-      .map((r) => ({
-        direction: r.direction ?? undefined,
-        durationSec: r.durationSec ?? undefined,
-        images: (r.images ?? []).map((img) => img.url),
-      }))
-      .filter((r) => r.images.length > 0);
-    return rows.length > 0 ? { heading: m.heading ?? undefined, rows } : undefined;
+  if (api.marquee === undefined) {
+    return fallback?.gallery;
   }
-  return fallback?.gallery;
+  const m = api.marquee;
+  if (!m || m.enabled === false) return undefined;
+  const rows = (m.rows ?? [])
+    .map((r) => ({
+      direction: r.direction ?? undefined,
+      durationSec: r.durationSec ?? undefined,
+      images: (r.images ?? []).map((img) => img.url).filter(Boolean),
+    }))
+    .filter((r) => r.images.length > 0);
+  return rows.length > 0 ? { heading: m.heading ?? undefined, rows } : undefined;
 }

@@ -33,9 +33,11 @@ export function routeMetadata(data: RouteData): {
 } {
   if (data.kind === 'CoachDetail') {
     const { coach } = data.initialData;
+    const bioHtml = 'bioHtml' in coach ? coach.bioHtml : undefined;
+    const shortBio = 'shortBio' in coach ? coach.shortBio : undefined;
     return {
       fallbackTitle: coach.role ? `${coach.name} — ${coach.role}` : coach.name,
-      fallbackDescription: text(coach.bio),
+      fallbackDescription: text(coach.bio, bioHtml, shortBio),
       fallbackImage: mediaUrl(coach.photo),
     };
   }

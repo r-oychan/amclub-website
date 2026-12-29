@@ -4,6 +4,10 @@ import { staticFallback, resolveMarquee } from './venue-data';
 import { mapImagePanels } from './imagePanels';
 import { loadTacConnect } from './tac-connect-loader';
 const imgSrc = (img: unknown): string | undefined => typeof img === 'string' ? img : (img as { url?: string } | null | undefined)?.url;
+const pickList = <T>(cms: T[] | null | undefined, fb: T[] | undefined): T[] | undefined =>
+  Array.isArray(cms) ? cms : fb;
+const pickComp = <T>(cms: T | null | undefined, fb: T | undefined): T | undefined =>
+  cms !== undefined ? (cms ?? undefined) : fb;
 export type CmsReader = <T>(endpoint: string, params?: Record<string, string>) => Promise<T | null>;
 
 export const SECTION_MAP: Record<string, { apiPath: string; parentLabel: string; parentHref: string }> = {
@@ -67,6 +71,7 @@ interface MembershipSingleton {
 /** Map a membership singleton onto VenueData, preserving the fallback's
  *  presentation-only values (tier gradients) by card name. */
 function mapSingletonToVenue(s: MembershipSingleton, fallback: VenueData | null): VenueData {
+  const hasBody = Array.isArray(s.body);
   const grid = (s.body ?? []).find((b) => b.__component === 'blocks.priced-card-grid');
   const fbCards = fallback?.tierCards?.cards ?? [];
   const tierCards = grid
@@ -77,13 +82,14 @@ function mapSingletonToVenue(s: MembershipSingleton, fallback: VenueData | null)
           const fb = fbCards.find((c) => c.name === it.name);
           // benefitsText: one benefit per line (editor-friendly single field);
           // falls back to the legacy per-row bullets component.
+          const hasCmsBenefits = it.benefitsText !== undefined || Array.isArray(it.bullets);
           const bullets = it.benefitsText
-            ? it.benefitsText.split('\n').map((s) => s.trim()).filter(Boolean)
+            ? it.benefitsText.split('\n').map((str) => str.trim()).filter(Boolean)
             : (it.bullets ?? []).map((b) => b.text ?? '').filter(Boolean);
           return {
             name: it.name ?? '',
             description: it.description ?? fb?.description ?? '',
-            benefits: bullets.length ? bullets : fb?.benefits ?? [],
+            benefits: hasCmsBenefits ? bullets : fb?.benefits ?? [],
             bulletStyle: it.bulletStyle ?? undefined,
             image: it.image?.url ?? undefined,
             gradientFrom: fb?.gradientFrom,
@@ -91,7 +97,9 @@ function mapSingletonToVenue(s: MembershipSingleton, fallback: VenueData | null)
           };
         }),
       }
-    : fallback?.tierCards;
+    : hasBody
+      ? undefined
+      : fallback?.tierCards;
   const base: VenueData =
     fallback ?? ({ name: '', slug: '', description: '' } as VenueData);
   return {
@@ -100,15 +108,18 @@ function mapSingletonToVenue(s: MembershipSingleton, fallback: VenueData | null)
     name: s.heading ?? s.title ?? base.name,
     description: s.description ?? base.description,
     image: s.heroImage?.url ? { url: s.heroImage.url } : base.image,
-    ctas: s.ctas?.length ? s.ctas : base.ctas,
-    downloads: s.downloads?.items?.length
-      ? {
-          heading: s.downloads.heading,
-          items: s.downloads.items
-            .filter((i) => i.label && i.href)
-            .map((i) => ({ label: i.label!, href: i.href!, isExternal: i.isExternal })),
-        }
-      : base.downloads,
+    ctas: pickList(s.ctas, base.ctas),
+    downloads:
+      s.downloads !== undefined
+        ? s.downloads?.items?.length
+          ? {
+              heading: s.downloads.heading,
+              items: s.downloads.items
+                .filter((i) => i.label && i.href)
+                .map((i) => ({ label: i.label!, href: i.href!, isExternal: i.isExternal })),
+            }
+          : undefined
+        : base.downloads,
     locationLevel: s.locationLevel ?? base.locationLevel,
     phone: s.phone ?? base.phone,
     email: s.email ?? base.email,
@@ -123,10 +134,9 @@ function mapSingletonToVenue(s: MembershipSingleton, fallback: VenueData | null)
         : s.locationLevel || s.phone || s.email
           ? { locationLevel: s.locationLevel, phone: s.phone, email: s.email }
           : base.locationContact,
-    operatingHoursSections: s.operatingHoursSections?.length
-      ? s.operatingHoursSections
-      : base.operatingHoursSections,
-    bottomCtas: s.bottomCtas?.length ? s.bottomCtas : base.bottomCtas,
+    hours: Array.isArray(s.operatingHoursSections) ? undefined : base.hours,
+    operatingHoursSections: pickList(s.operatingHoursSections, base.operatingHoursSections),
+    bottomCtas: pickList(s.bottomCtas, base.bottomCtas),
     tierCards,
   };
 }
@@ -154,6 +164,9 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
         const s = await read<MembershipSingleton>(singletonPath, {
           'populate[heroImage]': 'true',
           'populate[ctas]': 'true',
+          'populate[bottomCtas]': 'true',
+          'populate[locationContact]': 'true',
+          'populate[operatingHoursSections][populate]': '*',
           'populate[downloads][populate]': '*',
           'populate[body][populate]': '*',
         });
@@ -209,20 +222,22 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
         // uses text/attribution, so this no-ops on that shape).
         const rawQuotes = api.quotes as
           | { heading?: string; items?: { text?: string; quote?: string; attribution?: string; author?: string; role?: string }[] }
+          | null
           | undefined;
-        const apiQuotes = rawQuotes?.items?.length
+        const mappedQuoteItems = rawQuotes?.items
+          ?.map((q) => ({ text: q.text ?? q.quote ?? '', attribution: q.attribution ?? q.author, role: q.role }))
+          .filter((q) => q.text);
+        const apiQuotes = mappedQuoteItems?.length
           ? {
-              heading: rawQuotes.heading,
-              items: rawQuotes.items
-                .map((q) => ({ text: q.text ?? q.quote ?? '', attribution: q.attribution ?? q.author, role: q.role }))
-                .filter((q) => q.text),
+              heading: rawQuotes?.heading,
+              items: mappedQuoteItems,
             }
           : undefined;
         const apiPanels = mapImagePanels(api.imagePanels);
         // ── Team grid from the per-discipline coach collection ──
         // Fitness facilities have no `teamMembers` field; the team is sourced
         // from the dedicated coach collection (looked up by discipline = slug),
-        // falling back to the static subpages team only if the collection is empty.
+        // falling back to the static subpages team only if the collection request fails.
         const COACH_COLLECTIONS: Record<string, string> = {
           tennis: 'tennis-coaches',
           gym: 'gym-trainers',
@@ -230,6 +245,7 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
           aquatics: 'aquatics-coaches',
         };
         let coachTeam: VenueData['teamMembers'] | undefined;
+        let coachesLoaded = false;
         const coachCollection = COACH_COLLECTIONS[lookupSlug];
         if (coachCollection) {
           try {
@@ -250,22 +266,27 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
               'populate[photo]': 'true',
               'populate[bioImage]': 'true',
             });
-            coachTeam = coaches?.map((c) => ({
-              name: c.name,
-              role: c.role ?? '',
-              bio: c.shortBio,
-              image: imgSrc(c.photo),
-              bioImage: imgSrc(c.bioImage),
-              imageOffsetX: c.imageOffsetX ?? undefined,
-              imageOffsetY: c.imageOffsetY ?? undefined,
-              imageZoom: c.imageZoom ?? undefined,
-              coachLink: `/coaches/${lookupSlug}/${c.slug}`,
-            }));
+            if (Array.isArray(coaches)) {
+              coachesLoaded = true;
+              coachTeam = coaches.map((c) => ({
+                name: c.name,
+                role: c.role ?? '',
+                bio: c.shortBio,
+                image: imgSrc(c.photo),
+                bioImage: imgSrc(c.bioImage),
+                imageOffsetX: c.imageOffsetX ?? undefined,
+                imageOffsetY: c.imageOffsetY ?? undefined,
+                imageZoom: c.imageZoom ?? undefined,
+                coachLink: `/coaches/${lookupSlug}/${c.slug}`,
+              }));
+            }
           } catch {
             /* fall back to the static subpages team */
           }
         }
-        // Enrich with static fallback for fields missing from CMS
+        // Enrich with static fallback only for fields absent from the CMS schema
+        // (`undefined`). When a CMS schema attribute is present as `[]` or `null`,
+        // Strapi is authoritative and clearing the section hides it on the site.
         return {
           ...fallback,
           ...api,
@@ -284,25 +305,28 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
           phone: api.phone ?? fallback?.phone,
           email: api.email ?? fallback?.email,
           locationContact: api.locationContact ?? fallback?.locationContact,
-          operatingHoursSections: api.operatingHoursSections?.length
-            ? api.operatingHoursSections
-            : fallback?.operatingHoursSections,
-          ctas: api.ctas?.length ? api.ctas : fallback?.ctas,
-          extraSections: api.extraSections?.length ? api.extraSections : fallback?.extraSections,
-          promoCards: api.promoCards ?? fallback?.promoCards,
-          teamMembers: coachTeam?.length ? coachTeam : apiTeam?.length ? apiTeam : fallback?.teamMembers,
+          hours: Array.isArray(api.operatingHoursSections) ? undefined : fallback?.hours,
+          operatingHoursSections: pickList(api.operatingHoursSections, fallback?.operatingHoursSections),
+          ctas: pickList(api.ctas, fallback?.ctas),
+          extraSections: pickList(api.extraSections, fallback?.extraSections),
+          promoCards: pickComp(api.promoCards, fallback?.promoCards),
+          teamMembers: coachesLoaded
+            ? coachTeam
+            : Array.isArray(api.teamMembers)
+              ? apiTeam
+              : fallback?.teamMembers,
           teamHeading: api.teamHeading ?? fallback?.teamHeading ?? (coachTeam?.length ? 'Meet Our Team' : undefined),
-          bottomCtas: api.bottomCtas?.length ? api.bottomCtas : fallback?.bottomCtas,
-          imagePanels: apiPanels?.length ? apiPanels : fallback?.imagePanels,
-          cardSections: api.cardSections?.length ? api.cardSections : fallback?.cardSections,
-          faq: api.faq?.length ? api.faq : fallback?.faq,
+          bottomCtas: pickList(api.bottomCtas, fallback?.bottomCtas),
+          imagePanels: Array.isArray(api.imagePanels) ? (apiPanels ?? []) : fallback?.imagePanels,
+          cardSections: pickList(api.cardSections, fallback?.cardSections),
+          faq: pickList(api.faq, fallback?.faq),
           gallery: resolveMarquee(api, fallback),
-          partyPackages: api.partyPackages ?? fallback?.partyPackages,
-          quotes: apiQuotes?.items?.length ? apiQuotes : fallback?.quotes,
-          downloads: api.downloads ?? fallback?.downloads,
-          tierCards: api.tierCards ?? fallback?.tierCards,
-          venueCards: api.venueCards ?? fallback?.venueCards,
-          packageCards: api.packageCards ?? fallback?.packageCards,
+          partyPackages: pickComp(api.partyPackages, fallback?.partyPackages),
+          quotes: api.quotes !== undefined ? apiQuotes : fallback?.quotes,
+          downloads: pickComp(api.downloads, fallback?.downloads),
+          tierCards: pickComp(api.tierCards, fallback?.tierCards),
+          venueCards: pickComp(api.venueCards, fallback?.venueCards),
+          packageCards: pickComp(api.packageCards, fallback?.packageCards),
         };
       } else {
         return requireEntry ? null : fallback;
