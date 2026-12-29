@@ -99,7 +99,7 @@ const QUAD_VENUES: ThreeColItem[] = [
 /* ─── Component ──────────────────────────────────────────────── */
 
 export function QuadSection({ cards }: { cards?: ThreeColItem[] } = {}) {
-  const venues = cards && cards.length ? cards : QUAD_VENUES;
+  const venues = cards !== undefined ? cards : QUAD_VENUES;
   const sectionRef = useRef<HTMLElement>(null);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -120,6 +120,8 @@ export function QuadSection({ cards }: { cards?: ThreeColItem[] } = {}) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  if (venues.length === 0) return null;
 
   return (
     <section

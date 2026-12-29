@@ -46,33 +46,34 @@ type StrapiSupplementaryCard = {
 };
 
 export interface StrapiJoiningFeesPage {
-  title?: string;
-  individualHeading?: string;
-  individualSubheading?: string;
-  individualCtas?: StrapiLink[];
-  individualCards?: StrapiPricedCard[];
-  corporateHeading?: string;
-  corporateIntro1?: string;
-  corporateIntro2?: string;
-  corporateCtas?: StrapiLink[];
-  corporateCards?: CorporateClassCard[];
-  nominationFeeHeading?: string;
-  nominationFeeBody?: string;
-  supplementaryHeading?: string;
-  supplementarySubheading?: string;
-  supplementaryCards?: StrapiSupplementaryCard[];
-  refundHeading?: string;
-  refundBody?: string;
-  additionalNotesHeading?: string;
-  additionalNotes?: { text: string }[];
+  title?: string | null;
+  individualHeading?: string | null;
+  individualSubheading?: string | null;
+  individualCtas?: StrapiLink[] | null;
+  individualCards?: StrapiPricedCard[] | null;
+  corporateHeading?: string | null;
+  corporateIntro1?: string | null;
+  corporateIntro2?: string | null;
+  corporateCtas?: StrapiLink[] | null;
+  corporateCards?: CorporateClassCard[] | null;
+  nominationFeeHeading?: string | null;
+  nominationFeeBody?: string | null;
+  supplementaryHeading?: string | null;
+  supplementarySubheading?: string | null;
+  supplementaryCards?: StrapiSupplementaryCard[] | null;
+  refundHeading?: string | null;
+  refundBody?: string | null;
+  additionalNotesHeading?: string | null;
+  additionalNotes?: { text: string }[] | null;
   seo?: PageSeo | null;
 }
 
 function normalizeIndividualCards(
-  api: StrapiPricedCard[] | undefined,
+  api: StrapiPricedCard[] | null | undefined,
   fallback: PricedCard[],
 ): PricedCard[] {
-  if (!api || api.length === 0) return fallback;
+  if (api === undefined) return fallback;
+  if (!api || api.length === 0) return [];
   return api.map((c) => ({
     ...c,
     breakdown:
@@ -402,17 +403,22 @@ function CorporateCardView({ card, anchorId }: { card: CorporateClassCard; ancho
   );
 }
 
-function pickArr<T>(api: T[] | undefined, fallback: T[]): T[] {
-  return api && api.length > 0 ? api : fallback;
+function pickArr<T>(api: T[] | null | undefined, fallback: T[]): T[] {
+  if (api === undefined) return fallback;
+  return api ?? [];
 }
-function pickStr(api: string | undefined, fallback: string): string {
+function pickStr(api: string | null | undefined, fallback: string): string {
   return api && api.trim() ? api : fallback;
 }
+function pickOptStr(api: string | null | undefined, fallback: string): string {
+  return api !== undefined ? (api ?? '') : fallback;
+}
 function normalizeSupplementaryCards(
-  api: StrapiSupplementaryCard[] | undefined,
+  api: StrapiSupplementaryCard[] | null | undefined,
   fallback: SupplementaryCard[],
 ): SupplementaryCard[] {
-  if (!api || api.length === 0) return fallback;
+  if (api === undefined) return fallback;
+  if (!api || api.length === 0) return [];
   return api.map((c) => ({
     name: c.name ?? '',
     description: c.description ?? '',
@@ -421,8 +427,9 @@ function normalizeSupplementaryCards(
   }));
 }
 
-function normalizeLinks(api: StrapiLink[] | undefined, fallback: JoiningFeesLink[]): JoiningFeesLink[] {
-  if (!api || api.length === 0) return fallback;
+function normalizeLinks(api: StrapiLink[] | null | undefined, fallback: JoiningFeesLink[]): JoiningFeesLink[] {
+  if (api === undefined) return fallback;
+  if (!api || api.length === 0) return [];
   return api.map((l, i) => ({
     label: l.label,
     href: l.href ?? '#',
@@ -443,118 +450,133 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
   const refundId = slug(data.refundHeading, 'refund-policy');
   const notesId = slug(data.additionalNotesHeading, 'additional-notes');
 
+  const showRefund = Boolean(data.refundHeading || data.refundBody);
+  const showNotes = data.additionalNotes.length > 0;
+
   return (
     <>
       <DetailHeroBanner />
       <DetailBreadcrumb parentLabel="Membership" parentHref="/membership" currentName="Joining Fees" />
 
       {/* ── Individual Membership Categories ── */}
-      <section id={individualId} data-spy-anchor={individualId ? 'true' : undefined} className="bg-bg pb-[80px]">
-        <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
-          <div className="text-center flex flex-col" style={{ gap: '16px' }}>
-            <h2
-              data-anchor-heading={individualId ? '' : undefined}
-              className="font-heading text-primary"
-              style={{
-                fontSize: '38.4px',
-                fontWeight: 300,
-                fontStyle: 'italic',
-                letterSpacing: '-1.152px',
-                lineHeight: '42.24px',
-              }}
-            >
-              {data.individualHeading}
-            </h2>
-            <p
-              className="text-text-dark/70 max-w-2xl mx-auto"
-              style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
-            >
-              {data.individualSubheading}
-            </p>
-            {data.individualCtas.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-3" style={{ marginTop: '8px' }}>
-                {data.individualCtas.map((c) => (
-                  <CtaPill key={c.label} link={c} />
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-            {data.individualCards.map((c) => (
-              <IndividualCardView key={c.name} card={c} anchorId={slug(c.name)} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Corporate Membership ── */}
-      <section id={corporateId} data-spy-anchor={corporateId ? 'true' : undefined} className="bg-bg pb-[80px]">
-        <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
-          <div className="flex flex-col" style={{ gap: '24px' }}>
-            <h2
-              data-anchor-heading={corporateId ? '' : undefined}
-              className="font-heading text-primary text-center"
-              style={{
-                fontSize: '38.4px',
-                fontWeight: 300,
-                fontStyle: 'italic',
-                letterSpacing: '-1.152px',
-                lineHeight: '42.24px',
-              }}
-            >
-              {data.corporateHeading}
-            </h2>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <p className="text-text-dark" style={{ fontSize: '17.6px', lineHeight: '26.4px' }}>
-                {data.corporateIntro1}
-              </p>
-              <p className="text-text-dark" style={{ fontSize: '17.6px', lineHeight: '26.4px' }}>
-                {data.corporateIntro2}
-              </p>
-            </div>
-            {data.corporateCtas.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-3">
-                {data.corporateCtas.map((c) => (
-                  <CtaPill key={c.label} link={c} />
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {data.corporateCards.map((c) => (
-              <CorporateCardView key={c.className} card={c} anchorId={slug(c.className)} />
-            ))}
-          </div>
-          {(data.nominationFeeHeading || data.nominationFeeBody) && (
-            <div
-              id={nominationId}
-              className="bg-white flex flex-col"
-              style={{ padding: '32px 28px', gap: '12px', borderRadius: '4px' }}
-            >
-              {data.nominationFeeHeading && (
-                <h3
-                  data-anchor-heading={nominationId ? '' : undefined}
-                  className="font-heading text-primary"
-                  style={{
-                    fontSize: '22.4px',
-                    fontWeight: 300,
-                    fontStyle: 'italic',
-                    letterSpacing: '-0.672px',
-                    lineHeight: '28px',
-                  }}
+      {(data.individualHeading || data.individualCards.length > 0) && (
+        <section id={individualId} data-spy-anchor={individualId ? 'true' : undefined} className="bg-bg pb-[80px]">
+          <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
+            <div className="text-center flex flex-col" style={{ gap: '16px' }}>
+              <h2
+                data-anchor-heading={individualId ? '' : undefined}
+                className="font-heading text-primary"
+                style={{
+                  fontSize: '38.4px',
+                  fontWeight: 300,
+                  fontStyle: 'italic',
+                  letterSpacing: '-1.152px',
+                  lineHeight: '42.24px',
+                }}
+              >
+                {data.individualHeading}
+              </h2>
+              {data.individualSubheading && (
+                <p
+                  className="text-text-dark/70 max-w-2xl mx-auto"
+                  style={{ fontSize: '17.6px', lineHeight: '26.4px' }}
                 >
-                  {data.nominationFeeHeading}
-                </h3>
-              )}
-              {data.nominationFeeBody && (
-                <p className="text-text-dark" style={{ fontSize: '15.2px', lineHeight: '22.8px' }}>
-                  {data.nominationFeeBody}
+                  {data.individualSubheading}
                 </p>
               )}
+              {data.individualCtas.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-3" style={{ marginTop: '8px' }}>
+                  {data.individualCtas.map((c) => (
+                    <CtaPill key={c.label} link={c} />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </section>
+            {data.individualCards.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+                {data.individualCards.map((c) => (
+                  <IndividualCardView key={c.name} card={c} anchorId={slug(c.name)} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── Corporate Membership ── */}
+      {(data.corporateHeading || data.corporateCards.length > 0 || data.nominationFeeHeading || data.nominationFeeBody) && (
+        <section id={corporateId} data-spy-anchor={corporateId ? 'true' : undefined} className="bg-bg pb-[80px]">
+          <div className="max-w-7xl mx-auto px-10 flex flex-col" style={{ gap: '40px' }}>
+            <div className="flex flex-col" style={{ gap: '24px' }}>
+              <h2
+                data-anchor-heading={corporateId ? '' : undefined}
+                className="font-heading text-primary text-center"
+                style={{
+                  fontSize: '38.4px',
+                  fontWeight: 300,
+                  fontStyle: 'italic',
+                  letterSpacing: '-1.152px',
+                  lineHeight: '42.24px',
+                }}
+              >
+                {data.corporateHeading}
+              </h2>
+              {(data.corporateIntro1 || data.corporateIntro2) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  <p className="text-text-dark" style={{ fontSize: '17.6px', lineHeight: '26.4px' }}>
+                    {data.corporateIntro1}
+                  </p>
+                  <p className="text-text-dark" style={{ fontSize: '17.6px', lineHeight: '26.4px' }}>
+                    {data.corporateIntro2}
+                  </p>
+                </div>
+              )}
+              {data.corporateCtas.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-3">
+                  {data.corporateCtas.map((c) => (
+                    <CtaPill key={c.label} link={c} />
+                  ))}
+                </div>
+              )}
+            </div>
+            {data.corporateCards.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {data.corporateCards.map((c) => (
+                  <CorporateCardView key={c.className} card={c} anchorId={slug(c.className)} />
+                ))}
+              </div>
+            )}
+            {(data.nominationFeeHeading || data.nominationFeeBody) && (
+              <div
+                id={nominationId}
+                className="bg-white flex flex-col"
+                style={{ padding: '32px 28px', gap: '12px', borderRadius: '4px' }}
+              >
+                {data.nominationFeeHeading && (
+                  <h3
+                    data-anchor-heading={nominationId ? '' : undefined}
+                    className="font-heading text-primary"
+                    style={{
+                      fontSize: '22.4px',
+                      fontWeight: 300,
+                      fontStyle: 'italic',
+                      letterSpacing: '-0.672px',
+                      lineHeight: '28px',
+                    }}
+                  >
+                    {data.nominationFeeHeading}
+                  </h3>
+                )}
+                {data.nominationFeeBody && (
+                  <p className="text-text-dark" style={{ fontSize: '15.2px', lineHeight: '22.8px' }}>
+                    {data.nominationFeeBody}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* ── Supplementary Membership Categories ── */}
       {data.supplementaryCards.length > 0 && (
@@ -590,58 +612,69 @@ export function JoiningFeesView({ data }: { data: JoiningFeesData }) {
       )}
 
       {/* ── Refund Policy / Additional Notes ── */}
-      <section className="bg-bg pb-[80px]">
-        <div className="max-w-7xl mx-auto px-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <div id={refundId} data-spy-anchor={refundId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
-            <h2
-              data-anchor-heading={refundId ? '' : undefined}
-              className="font-heading text-primary"
-              style={{
-                fontSize: '26.56px',
-                fontWeight: 300,
-                fontStyle: 'italic',
-                letterSpacing: '-0.797px',
-              }}
-            >
-              {data.refundHeading}
-            </h2>
-            {data.refundBody.split('\n\n').map((p, i) => (
-              <p
-                key={i}
-                className="text-text-dark"
-                style={{ fontSize: i === 0 ? '17.6px' : '15.2px', lineHeight: i === 0 ? '26.4px' : '22.8px' }}
-              >
-                {p}
-              </p>
-            ))}
+      {(showRefund || showNotes) && (
+        <section className="bg-bg pb-[80px]">
+          <div className="max-w-7xl mx-auto px-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
+            {showRefund && (
+              <div id={refundId} data-spy-anchor={refundId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
+                {data.refundHeading && (
+                  <h2
+                    data-anchor-heading={refundId ? '' : undefined}
+                    className="font-heading text-primary"
+                    style={{
+                      fontSize: '26.56px',
+                      fontWeight: 300,
+                      fontStyle: 'italic',
+                      letterSpacing: '-0.797px',
+                    }}
+                  >
+                    {data.refundHeading}
+                  </h2>
+                )}
+                {data.refundBody &&
+                  data.refundBody.split('\n\n').filter(Boolean).map((p, i) => (
+                    <p
+                      key={i}
+                      className="text-text-dark"
+                      style={{ fontSize: i === 0 ? '17.6px' : '15.2px', lineHeight: i === 0 ? '26.4px' : '22.8px' }}
+                    >
+                      {p}
+                    </p>
+                  ))}
+              </div>
+            )}
+            {showNotes && (
+              <div id={notesId} data-spy-anchor={notesId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
+                {data.additionalNotesHeading && (
+                  <h2
+                    data-anchor-heading={notesId ? '' : undefined}
+                    className="font-heading text-primary"
+                    style={{
+                      fontSize: '26.56px',
+                      fontWeight: 300,
+                      fontStyle: 'italic',
+                      letterSpacing: '-0.797px',
+                    }}
+                  >
+                    {data.additionalNotesHeading}
+                  </h2>
+                )}
+                <ul className="list-disc pl-5 flex flex-col" style={{ gap: '10px' }}>
+                  {data.additionalNotes.map((line) => (
+                    <li
+                      key={line}
+                      className="text-text-dark"
+                      style={{ fontSize: '15.2px', lineHeight: '22.8px' }}
+                    >
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-          <div id={notesId} data-spy-anchor={notesId ? 'true' : undefined} className="flex flex-col" style={{ gap: '20px' }}>
-            <h2
-              data-anchor-heading={notesId ? '' : undefined}
-              className="font-heading text-primary"
-              style={{
-                fontSize: '26.56px',
-                fontWeight: 300,
-                fontStyle: 'italic',
-                letterSpacing: '-0.797px',
-              }}
-            >
-              {data.additionalNotesHeading}
-            </h2>
-            <ul className="list-disc pl-5 flex flex-col" style={{ gap: '10px' }}>
-              {data.additionalNotes.map((line) => (
-                <li
-                  key={line}
-                  className="text-text-dark"
-                  style={{ fontSize: '15.2px', lineHeight: '22.8px' }}
-                >
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="py-10 bg-bg">
         <div className="max-w-7xl mx-auto px-10">
@@ -679,18 +712,17 @@ function normalizePage(api: StrapiJoiningFeesPage): JoiningFeesData {
         corporateIntro2: pickStr(api.corporateIntro2, fb.corporateIntro2),
         corporateCtas: normalizeLinks(api.corporateCtas, fb.corporateCtas),
         corporateCards: pickArr(api.corporateCards, fb.corporateCards),
-        nominationFeeHeading: pickStr(api.nominationFeeHeading, fb.nominationFeeHeading),
-        nominationFeeBody: pickStr(api.nominationFeeBody, fb.nominationFeeBody),
-        supplementaryHeading: pickStr(api.supplementaryHeading, fb.supplementaryHeading),
-        supplementarySubheading: pickStr(api.supplementarySubheading, fb.supplementarySubheading),
+        nominationFeeHeading: pickOptStr(api.nominationFeeHeading, fb.nominationFeeHeading),
+        nominationFeeBody: pickOptStr(api.nominationFeeBody, fb.nominationFeeBody),
+        supplementaryHeading: pickOptStr(api.supplementaryHeading, fb.supplementaryHeading),
+        supplementarySubheading: pickOptStr(api.supplementarySubheading, fb.supplementarySubheading),
         supplementaryCards: normalizeSupplementaryCards(api.supplementaryCards, fb.supplementaryCards),
-        refundHeading: pickStr(api.refundHeading, fb.refundHeading),
-        refundBody: pickStr(api.refundBody, fb.refundBody),
-        additionalNotesHeading: pickStr(api.additionalNotesHeading, fb.additionalNotesHeading),
-        additionalNotes:
-          api.additionalNotes && api.additionalNotes.length > 0
-            ? api.additionalNotes.map((n) => n.text)
-            : fb.additionalNotes,
+        refundHeading: pickOptStr(api.refundHeading, fb.refundHeading),
+        refundBody: pickOptStr(api.refundBody, fb.refundBody),
+        additionalNotesHeading: pickOptStr(api.additionalNotesHeading, fb.additionalNotesHeading),
+        additionalNotes: Array.isArray(api.additionalNotes)
+          ? api.additionalNotes.map((n) => n.text).filter(Boolean)
+          : fb.additionalNotes,
       };
 }
 
