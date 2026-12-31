@@ -21,6 +21,10 @@ export function responsiveImageProps(
   src: string | undefined,
   preset: ImagePreset,
 ): ResponsiveImageAttrs {
+  const url =
+    typeof src === 'string'
+      ? src
+      : (src as { url?: string } | null | undefined)?.url;
   const { width, height } = PRESET_DIMENSIONS[preset];
-  return { src, width, height };
+  return { src: url, width, height };
 }

@@ -988,7 +988,7 @@ export default function VenueDetailPage({ section: sectionProp, initialVenue, in
                   const cardId = slug(card.heading);
                   return (
                     <div key={`${card.heading}-${i}`} id={cardId} className="flex flex-col bg-white">
-                      {card.image ? (
+                      {imgSrc(card.image) ? (
                         <div className="aspect-square overflow-hidden">
                           <img
                             src={imgSrc(card.image)}
