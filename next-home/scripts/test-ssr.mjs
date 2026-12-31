@@ -57,7 +57,7 @@ const cms = createServer((req, res) => {
     '/api/start-application-page': { heading: 'Fixture application heading', description: 'Fixture application description', downloads: { items: [{ label: 'Fixture application PDF', href: '/uploads/application.pdf' }] } },
     '/api/niche-group-membership-page': { heading: 'Fixture niche heading', description: 'Fixture niche description' },
     '/api/fitness-facilities': url.searchParams.get('filters[slug][$eq]') === 'aquatics-fixture' ? [{ name: 'Fixture nested fitness', slug: 'aquatics-fixture', description: 'Fixture nested fitness description' }] : [],
-    '/api/kids-experiences': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture kids venue', slug: 'fixture', description: 'Fixture kids venue description' }] : url.searchParams.get('filters[slug][$eq]') === 'the-quad-studios' ? [{ name: 'The Quad Studios', slug: 'the-quad-studios', description: 'Fixture Quad Studios description', faq: [], marquee: null }] : [],
+    '/api/kids-experiences': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture kids venue', slug: 'fixture', description: 'Fixture kids venue description', partyPackages: { heading: 'Parties Made Easy', items: [{ name: 'Fixture Party Package', image: { url: 'https://amclub.org.sg/uploads/kids/fixture_party_12345.jpeg', alternativeText: 'Fixture Party Alt' }, cta: { label: 'Download Brochure', href: '/uploads/brochure.pdf', isExternal: true } }] } }] : url.searchParams.get('filters[slug][$eq]') === 'the-quad-studios' ? [{ name: 'The Quad Studios', slug: 'the-quad-studios', description: 'Fixture Quad Studios description', faq: [], marquee: null }] : [],
     '/api/event-spaces': url.searchParams.get('filters[slug][$eq]') === 'fixture' ? [{ name: 'Fixture event venue', slug: 'fixture', description: 'Fixture event venue description' }] : [],
     '/api/aquatics-coaches': url.searchParams.get('filters[slug][$eq]') === 'fixture-coach' ? [{ name: 'Fixture coach', slug: 'fixture-coach', role: 'Coach', section: 'aquatics', bio: 'Fixture coach biography' }] : [],
     '/api/header': { logo: { url: '/branding/logo.webp' }, navItems: [{ label: 'Home', href: '/home' }] },
@@ -200,6 +200,10 @@ try {
   assert.ok(!quadStudiosResult.html.includes('Frequently Asked Questions'), 'empty CMS faq: [] hides FAQ instead of resurrecting subpages.ts fallback');
   assert.ok(!quadStudiosResult.html.includes('classes-image-a.jpg'), 'null CMS marquee hides gallery instead of resurrecting subpages.ts fallback');
   assert.equal(quadStudiosResult.jsonLdBlocks[0]['@graph'].some((n) => n['@type'] === 'FAQPage'), false, 'empty CMS faq: [] emits no FAQPage JSON-LD');
+  const kidsPartiesFixture = await read('/kids/fixture');
+  assert.ok(kidsPartiesFixture.html.includes('Fixture Party Package'), 'kids detail renders partyPackages items');
+  assert.ok(kidsPartiesFixture.html.includes('fixture_party_12345.jpeg'), 'kids detail flattens Strapi media object url on partyPackages');
+  assert.ok(!kidsPartiesFixture.html.includes('[object Object]'), 'kids detail never renders [object Object] image src');
   assert.ok((await read('/privacy-statement')).html.includes('id="data-collection"'), 'privacy SSR renders markdown h2 anchor id');
   assert.ok((await read('/home-sub/contact-us')).html.includes('id="getting-here"'), 'contact SSR renders section anchor id');
   assert.ok((await read('/membership/joining-fees')).html.includes('id="fixture-fee-heading"'), 'joining-fees SSR renders section anchor id');

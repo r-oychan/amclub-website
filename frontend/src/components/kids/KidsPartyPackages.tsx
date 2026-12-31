@@ -1,13 +1,24 @@
 import { useScrollFadeIn } from '../../hooks/useScrollFadeIn';
 import { createSlugger, slugifyAnchor } from '../../lib/anchor';
+import { responsiveImageProps } from '../../lib/image';
 import { ArrowLink } from '../shared/ArrowLink';
 
 export interface PartyPackageItem {
   name: string;
-  image: string;
+  image: string | { url?: string; alternativeText?: string | null } | null;
   imageAlt?: string;
   cta?: { label: string; href: string; isExternal?: boolean };
 }
+
+const resolveSrc = (img: PartyPackageItem['image']): string | undefined =>
+  typeof img === 'string' ? img || undefined : img?.url || undefined;
+
+const resolveAlt = (item: PartyPackageItem): string =>
+  item.imageAlt ??
+  (typeof item.image === 'object' && item.image !== null
+    ? (item.image.alternativeText ?? undefined)
+    : undefined) ??
+  item.name;
 
 export function KidsPartyPackages({
   heading = 'Parties Made Easy',
@@ -62,15 +73,19 @@ export function KidsPartyPackages({
 }
 
 function PackageCard({ item, anchorId }: { item: PartyPackageItem; anchorId?: string }) {
+  const src = resolveSrc(item.image);
   return (
     <article id={anchorId} className="group bg-white flex flex-col h-full">
-      <div className="relative w-full aspect-[3/2] overflow-hidden">
-        <img
-          src={item.image}
-          alt={item.imageAlt ?? item.name}
-          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+      <div className="relative w-full aspect-[3/2] overflow-hidden bg-bg">
+        {src && (
+          <img
+            {...responsiveImageProps(src, 'card')}
+            alt={resolveAlt(item)}
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
       </div>
       <div className="flex flex-col gap-5 px-8 py-8 md:px-10 md:py-10 flex-1">
         <div>

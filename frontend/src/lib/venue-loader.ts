@@ -4,6 +4,10 @@ import { staticFallback, resolveMarquee } from './venue-data';
 import { mapImagePanels } from './imagePanels';
 import { loadTacConnect } from './tac-connect-loader';
 const imgSrc = (img: unknown): string | undefined => typeof img === 'string' ? img : (img as { url?: string } | null | undefined)?.url;
+const imgAlt = (img: unknown): string | undefined =>
+  typeof img === 'object' && img !== null
+    ? ((img as { alternativeText?: string | null }).alternativeText ?? undefined)
+    : undefined;
 const pickList = <T>(cms: T[] | null | undefined, fb: T[] | undefined): T[] | undefined =>
   Array.isArray(cms) ? cms : fb;
 const pickComp = <T>(cms: T | null | undefined, fb: T | undefined): T | undefined =>
@@ -197,6 +201,7 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
         // quotes / Member Testimonials (e.g. kids camps) — the component stores
         // items as { quote, author, role }; mapped to { text, attribution } below.
         'populate[quotes][populate]': '*',
+        'populate[partyPackages][populate][items][populate]': '*',
         // marquee (e.g. kids experiences) — component holds repeatable `rows`,
         // each row holding multiple `images` (two levels deep). Without this the
         // marquee never loads and the page renders the hardcoded 2-row fallback.
@@ -234,6 +239,69 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
             }
           : undefined;
         const apiPanels = mapImagePanels(api.imagePanels);
+        const apiPartyPackages: VenueData['partyPackages'] = api.partyPackages
+          ? {
+              heading: api.partyPackages.heading,
+              subheading: api.partyPackages.subheading,
+              items: (api.partyPackages.items ?? [])
+                .map((it) => ({
+                  name: it.name,
+                  image: imgSrc(it.image) ?? '',
+                  imageAlt: it.imageAlt ?? imgAlt(it.image) ?? it.name,
+                  cta: it.cta
+                    ? { label: it.cta.label, href: it.cta.href ?? '#', isExternal: it.cta.isExternal }
+                    : undefined,
+                }))
+                .filter((it) => Boolean(it.name || it.image)),
+            }
+          : undefined;
+        const apiPromoCards: VenueData['promoCards'] = api.promoCards
+          ? {
+              ...api.promoCards,
+              cards: (api.promoCards.cards ?? []).map((c) => ({
+                ...c,
+                image: imgSrc(c.image) ?? '',
+              })),
+            }
+          : undefined;
+        const apiCardSections: VenueData['cardSections'] = Array.isArray(api.cardSections)
+          ? api.cardSections.map((group) => ({
+              ...group,
+              cards: (group.cards ?? []).map((c) => ({
+                ...c,
+                image: imgSrc(c.image) ?? '',
+                imageAlt: c.imageAlt ?? imgAlt(c.image),
+              })),
+            }))
+          : undefined;
+        const apiTierCards: VenueData['tierCards'] = api.tierCards
+          ? {
+              ...api.tierCards,
+              cards: (api.tierCards.cards ?? []).map((c) => ({
+                ...c,
+                image: imgSrc(c.image),
+              })),
+            }
+          : undefined;
+        const apiVenueCards: VenueData['venueCards'] = api.venueCards
+          ? {
+              ...api.venueCards,
+              cards: (api.venueCards.cards ?? []).map((c) => ({
+                ...c,
+                image: imgSrc(c.image) ?? '',
+                imageAlt: c.imageAlt ?? imgAlt(c.image),
+              })),
+            }
+          : undefined;
+        const apiPackageCards: VenueData['packageCards'] = api.packageCards
+          ? {
+              ...api.packageCards,
+              cards: (api.packageCards.cards ?? []).map((c) => ({
+                ...c,
+                image: imgSrc(c.image),
+              })),
+            }
+          : undefined;
         // ── Team grid from the per-discipline coach collection ──
         // Fitness facilities have no `teamMembers` field; the team is sourced
         // from the dedicated coach collection (looked up by discipline = slug),
@@ -309,7 +377,7 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
           operatingHoursSections: pickList(api.operatingHoursSections, fallback?.operatingHoursSections),
           ctas: pickList(api.ctas, fallback?.ctas),
           extraSections: pickList(api.extraSections, fallback?.extraSections),
-          promoCards: pickComp(api.promoCards, fallback?.promoCards),
+          promoCards: api.promoCards !== undefined ? apiPromoCards : fallback?.promoCards,
           teamMembers: coachesLoaded
             ? coachTeam
             : Array.isArray(api.teamMembers)
@@ -318,15 +386,15 @@ export async function loadVenue(section: string, lookupSlug: string, read: CmsRe
           teamHeading: api.teamHeading ?? fallback?.teamHeading ?? (coachTeam?.length ? 'Meet Our Team' : undefined),
           bottomCtas: pickList(api.bottomCtas, fallback?.bottomCtas),
           imagePanels: Array.isArray(api.imagePanels) ? (apiPanels ?? []) : fallback?.imagePanels,
-          cardSections: pickList(api.cardSections, fallback?.cardSections),
+          cardSections: Array.isArray(api.cardSections) ? (apiCardSections ?? []) : fallback?.cardSections,
           faq: pickList(api.faq, fallback?.faq),
           gallery: resolveMarquee(api, fallback),
-          partyPackages: pickComp(api.partyPackages, fallback?.partyPackages),
+          partyPackages: api.partyPackages !== undefined ? apiPartyPackages : fallback?.partyPackages,
           quotes: api.quotes !== undefined ? apiQuotes : fallback?.quotes,
           downloads: pickComp(api.downloads, fallback?.downloads),
-          tierCards: pickComp(api.tierCards, fallback?.tierCards),
-          venueCards: pickComp(api.venueCards, fallback?.venueCards),
-          packageCards: pickComp(api.packageCards, fallback?.packageCards),
+          tierCards: api.tierCards !== undefined ? apiTierCards : fallback?.tierCards,
+          venueCards: api.venueCards !== undefined ? apiVenueCards : fallback?.venueCards,
+          packageCards: api.packageCards !== undefined ? apiPackageCards : fallback?.packageCards,
         };
       } else {
         return requireEntry ? null : fallback;
