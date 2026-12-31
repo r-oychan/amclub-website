@@ -59,13 +59,17 @@ export function responsiveImageProps(
   src: string | undefined,
   preset: ImagePreset,
 ): ResponsiveImageAttrs {
+  const url =
+    typeof src === 'string'
+      ? src
+      : (src as { url?: string } | null | undefined)?.url;
   const spec = PRESET_SPECS[preset];
-  if (!src || !OPTIMIZABLE_UPLOAD_RE.test(src)) {
-    return { src, width: spec.width, height: spec.height };
+  if (!url || !OPTIMIZABLE_UPLOAD_RE.test(url)) {
+    return { src: url, width: spec.width, height: spec.height };
   }
   return {
-    src: nextImageUrl(src, spec.defaultW),
-    srcSet: spec.widths.map((w) => `${nextImageUrl(src, w)} ${w}w`).join(', '),
+    src: nextImageUrl(url, spec.defaultW),
+    srcSet: spec.widths.map((w) => `${nextImageUrl(url, w)} ${w}w`).join(', '),
     sizes: spec.sizes,
     width: spec.width,
     height: spec.height,
